@@ -1,0 +1,11 @@
+<!-- Simplified for 16 to 24 px: fewer curves, edges on the 16 px grid. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <defs>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#45AEF8"/><stop offset="1" stop-color="#1260C2"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD25E"/><stop offset="1" stop-color="#FF9A2B"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6FDDBD"/><stop offset="1" stop-color="#17A083"/></linearGradient>
+  </defs>
+  <rect x="4" y="1" width="4" height="8" rx="1" fill="url(#a)"/>
+  <circle cx="10.5" cy="6.5" r="2" fill="url(#b)"/>
+  <path d="M0 7a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v3h10V7a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v5.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 0 12.500z" fill="url(#t)"/>
+</svg>
