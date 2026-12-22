@@ -39,3 +39,4 @@
 37. **Updates for all users never install by themselves**, since each one needs administrator rights and would show a prompt at sign-in. Dockwright downloads them and tells the user.
 38. **Dockwright does not start in session 0**, for example when a management tool installs it as SYSTEM.
 39. **A copy with `DOCKWRIGHT_DATA`** has its own mutex, window, pipe and registry value names. Tests can run next to a copy in use.
+40. **Releases are signed on the maintainer's computer.** GitHub builds the files into a draft; `build/Publish-Release.ps1` signs and publishes it. So nobody with access to the GitHub account alone can push an update to installed copies.

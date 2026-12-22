@@ -35,15 +35,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Sign the update manifest
-        shell: pwsh
-        env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          if (-not $env:UPDATE_SIGNING_KEY) { throw 'The secret UPDATE_SIGNING_KEY is missing, see docs/releasing.md' }
-          ./build/New-UpdateManifest.ps1 -Version ($env:GITHUB_REF_NAME -replace "^v")
-      - name: Create the release
+      - name: Create a draft; build/Publish-Release.ps1 signs and publishes it
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --title "Dockwright $env:GITHUB_REF_NAME" --generate-notes
+        run: gh release create $env:GITHUB_REF_NAME --draft --verify-tag (Get-ChildItem dist -File).FullName --title "Dockwright $env:GITHUB_REF_NAME" --generate-notes
