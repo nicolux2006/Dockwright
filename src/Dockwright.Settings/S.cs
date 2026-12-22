@@ -170,7 +170,7 @@ public static class S
     public static string WhatTitle => T("What should happen?", "Was soll passieren?");
     public static string SetupRestartDock => T("Restart Explorer when plugging in", "Explorer beim Anstecken neu starten");
     public static string SetupRestartUndock => T("Restart Explorer when unplugging", "Explorer beim Abstecken neu starten");
-    public static string SetupRestartHint => T("Fixes a taskbar that ends up on the wrong screen. It disappears for a moment.", "Hilft, wenn die Taskleiste am falschen Bildschirm hängt. Sie verschwindet dafür kurz.");
+    public static string SetupRestartHint => T("Keeps icons sharp and folder columns the right width when your screens use different scaling. The taskbar disappears for a moment.", "So bleiben Symbole scharf und Ordnerspalten richtig breit, wenn deine Bildschirme verschieden skaliert sind. Die Taskleiste verschwindet dafür kurz.");
 
     public static string StayAwake => T("Never sleep at the dock", "Am Dock nie in den Energiesparmodus");
     public static string StayAwakeHint => T("The laptop does not go to sleep while it is plugged into the dock.", "Das Notebook geht nicht in den Energiesparmodus, solange es am Dock hängt.");

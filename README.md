@@ -4,6 +4,8 @@
 
 A small, fast Windows tool for docking stations. Restarts Explorer and keeps your laptop awake while docked.
 
+**Why restart Explorer?** Laptop and monitor often use different scaling, for example 200 % and 100 %. After switching between them, Explorer tends to show blurry icons and folder columns that are far too wide. A restart fixes that, and Dockwright does it for you.
+
 No telemetry, no cloud, no administrator rights needed. The only network access is the daily update check on GitHub, which you can turn off.
 
 <img src="docs/images/setup.png" width="700" alt="First step of the setup: a laptop with and without its dock">
