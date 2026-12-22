@@ -14,3 +14,7 @@
 12. **Settings UI is self-contained**, so no separate Windows App Runtime installation is needed.
 13. **A power request is held during the grace period and the undock delay.** With Modern Standby the closed lid turns the display off, which may let the machine enter standby. It is released before the original lid action runs.
 14. **Simulation** drives the real state machine with virtual time and only logs the effects.
+15. **`--dry-run`** runs the real detection and state machine but only logs Explorer restarts, lid changes, locking and sleep. The power request is real, it has no lasting effect.
+16. **Copy detection** looks for Explorer's progress window, because there is no API for it. Operations too short to show one are not noticed.
+17. **Settings types use `set`, not `init`.** The JSON source generator resets missing `init` properties to false or 0, which would switch off options added later.
+18. **Tray icon as embedded .ico files**, chosen by taskbar theme and DPI.
