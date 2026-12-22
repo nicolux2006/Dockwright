@@ -1,0 +1,34 @@
+using System.Text.Json.Serialization;
+using Dockwright.Core.DockWake;
+
+namespace Dockwright.Core.Settings;
+
+public sealed class AppSettings
+{
+    /// <summary>"de", "en" or null for the Windows language.</summary>
+    public string? Language { get; set; }
+    public bool Notifications { get; set; } = true;
+    public DockWakeSettings DockWake { get; set; } = new();
+
+    public AppSettings Normalize()
+    {
+        DockWake ??= new();
+        DockWake.Options = (DockWake.Options ?? new()).Normalize();
+        DockWake.Docks ??= [];
+        DockWake.Docks.RemoveAll(d => d?.Devices is null);
+        return this;
+    }
+}
+
+public sealed class DockWakeSettings
+{
+    public int Version { get; set; } = 1;
+    public bool Enabled { get; set; } = true;
+    public DockWakeOptions Options { get; set; } = new();
+    public List<DockProfile> Docks { get; set; } = [];
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(LidBackup))]
+public sealed partial class CoreJson : JsonSerializerContext;

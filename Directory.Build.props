@@ -7,7 +7,8 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <Version>0.1.0</Version>
     <Authors>Nicolux2006</Authors>
-    <Product>Traywright</Product>
+    <Description>A small, fast Windows tool for docking stations.</Description>
+    <Product>Dockwright</Product>
     <Copyright>Copyright (c) 2026 Nico Pahatz</Copyright>
   </PropertyGroup>
 </Project>

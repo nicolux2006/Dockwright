@@ -1,5 +1,0 @@
-<Solution>
-  <Project Path="src/Traywright.Agent/Traywright.Agent.csproj" />
-  <Project Path="src/Traywright.Core/Traywright.Core.csproj" />
-  <Project Path="tests/Traywright.Core.Tests/Traywright.Core.Tests.csproj" />
-</Solution>

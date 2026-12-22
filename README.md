@@ -1,8 +1,10 @@
 <img src="assets/generated/icon-256.png" width="96" alt="">
 
-# Traywright
+# Dockwright
 
-Small, fast Windows helpers in your tray. Everything runs locally: no telemetry, no cloud, no administrator rights.
+A small, fast Windows tool for docking stations. Restarts Explorer and keeps your laptop awake while docked.
+
+Everything runs locally: no telemetry, no cloud, no administrator rights.
 
 **Status:** early development. The settings window and the installer do not exist yet.
 
@@ -14,18 +16,18 @@ Small, fast Windows helpers in your tray. Everything runs locally: no telemetry,
 | Laptop is undocked | Explorer restarts, normal Windows power settings apply again |
 | Lid closed on battery, not docked | Locks at once and stays on for 3 more minutes so you can dock it |
 
-DockWake temporarily changes the Windows lid action. The original values are saved first and restored on exit; a small watchdog process restores them if Traywright crashes.
+DockWake temporarily changes the Windows lid action. The original values are saved first and restored on exit; a small watchdog process restores them if Dockwright crashes.
 
 ## Building
 
 Requires the .NET 10 SDK and the Visual Studio C++ build tools (for Native AOT).
 
 ```powershell
-dotnet run --project tests/Traywright.Core.Tests
-dotnet publish src/Traywright.Agent -c Release -r win-x64 -o artifacts/x64
+dotnet run --project tests/Dockwright.Core.Tests
+dotnet publish src/Dockwright.Agent -c Release -r win-x64 -o artifacts/x64
 ```
 
-- `Traywright.exe --dry-run` detects everything but only logs what it would do (`%LOCALAPPDATA%\Traywright\traywright.log`).
-- `Traywright.exe --simulate dockwake:dock` or `dockwake:undock` prints the sequence of actions.
+- `Dockwright.exe --dry-run` detects everything but only logs what it would do (`%LOCALAPPDATA%\Dockwright\dockwright.log`).
+- `Dockwright.exe --simulate dockwake:dock` or `dockwake:undock` prints the sequence of actions.
 
 [Decisions](docs/decisions.md) · [Adding a module](docs/adding-a-module.md) · [MIT license](LICENSE)
