@@ -58,6 +58,7 @@ public sealed class DockWakeMachine
                 Adopt();
                 break;
             case DockObserved d: OnObserved(d.Present); break;
+            case DockListChanged d: OnListChanged(d.Present); break;
             case LidChanged l: OnLid(l.Closed); break;
             case PowerChanged p:
                 (_onBattery, _battery) = (p.OnBattery, p.BatteryPercent);
@@ -143,6 +144,20 @@ public sealed class DockWakeMachine
             if (wait) StartLidTimer(LidWait.Short);
         }
         ApplyScope();
+    }
+
+    void OnListChanged(bool present)
+    {
+        _observed = present;
+        if (_debouncing) { _debouncing = false; Emit(new CancelTimer(TimerId.Debounce)); }
+        if (_paused) { Docked = present; return; }
+        if (present)
+        {
+            if (LidTimerRunning) Emit(new CancelTimer(TimerId.Lid));
+            _lidWait = LidWait.None;
+            _holdScope = false;
+        }
+        Adopt();
     }
 
     /// <summary>Takes over the current state without an Explorer restart.</summary>

@@ -14,6 +14,8 @@ public sealed record Started(DockWakeOptions Options, bool Docked, bool LidClose
 public sealed record DockObserved(bool Present) : DockWakeEvent;
 public sealed record LidChanged(bool Closed) : DockWakeEvent;
 public sealed record PowerChanged(bool OnBattery, int? BatteryPercent) : DockWakeEvent;
+/// <summary>The user edited the list of docks: take the state over without treating it as docking.</summary>
+public sealed record DockListChanged(bool Present) : DockWakeEvent;
 public sealed record Suspending : DockWakeEvent;
 public sealed record Resumed : DockWakeEvent;
 public sealed record TimerElapsed(TimerId Timer) : DockWakeEvent;

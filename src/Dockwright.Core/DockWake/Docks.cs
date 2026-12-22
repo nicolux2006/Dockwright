@@ -1,7 +1,8 @@
 namespace Dockwright.Core.DockWake;
 
 /// <summary>A present PnP device.</summary>
-public sealed record DeviceInfo(string InstanceId, string Class, string Name, string? ContainerId);
+public sealed record DeviceInfo(string InstanceId, string Class, string Name, string? ContainerId,
+    string? ParentId = null, bool Removable = false, string? BusName = null, string? Service = null);
 
 /// <summary>Port-independent identity of a device built into a dock.</summary>
 public sealed record DockFingerprint(string Bus, string HardwareId, string? Serial, string Name)
@@ -23,28 +24,55 @@ public sealed record DockFingerprint(string Bus, string HardwareId, string? Seri
         => Bus == present.Bus && HardwareId == present.HardwareId && (Serial is null || Serial == present.Serial);
 }
 
+public enum DockOrigin
+{
+    Learned,
+    /// <summary>Recognized with certainty.</summary>
+    Automatic,
+    /// <summary>The user said yes.</summary>
+    Confirmed,
+    /// <summary>Might be a dock; the user was asked and has not answered yet. Never triggers anything.</summary>
+    Undecided,
+    /// <summary>The user said no.</summary>
+    Rejected,
+}
+
 public sealed record DockProfile
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
+    public DockOrigin Origin { get; set; }
     public List<DockFingerprint> Devices { get; set; } = [];
 }
 
 public static class DockMatcher
 {
-    /// <summary>The enabled dock with the largest share of present devices, at least half of them.</summary>
+    /// <summary>
+    /// The enabled dock with the largest share of present devices, at least half of them. What the
+    /// user rejected never counts; learned and confirmed docks win over detected ones.
+    /// </summary>
     public static DockProfile? Find(IEnumerable<DockProfile> docks, IEnumerable<DeviceInfo> present)
     {
         var fingerprints = present.Select(DockFingerprint.From).OfType<DockFingerprint>().ToList();
-        return docks
-            .Where(d => d.Enabled && d.Devices.Count > 0)
-            .Select(d => (Dock: d, Share: d.Devices.Count(x => fingerprints.Exists(x.Matches)) / (double)d.Devices.Count))
-            .Where(x => x.Share >= 0.5)
-            .OrderByDescending(x => x.Share)
+        var matches = docks.Where(d => d.Devices.Count > 0)
+            .Select(d => (Dock: d, Share: Share(d.Devices, fingerprints)))
+            .Where(x => x.Share >= 0.5).ToList();
+        var rejected = matches.Where(x => x.Dock.Origin == DockOrigin.Rejected).Select(x => x.Dock).ToList();
+        return matches
+            .Where(x => x.Dock.Enabled && x.Dock.Origin is not (DockOrigin.Rejected or DockOrigin.Undecided))
+            .Where(x => !rejected.Exists(r => Same(r.Devices, x.Dock.Devices)))
+            .OrderBy(x => x.Dock.Origin == DockOrigin.Automatic)
+            .ThenByDescending(x => x.Share)
             .Select(x => x.Dock)
             .FirstOrDefault();
     }
+
+    /// <summary>Two device lists describe the same dock if they mostly overlap in both directions.</summary>
+    internal static bool Same(List<DockFingerprint> a, List<DockFingerprint> b) => a.Count > 0 && b.Count > 0 && Share(a, b) >= 0.5 && Share(b, a) >= 0.5;
+
+    static double Share(List<DockFingerprint> wanted, List<DockFingerprint> present)
+        => wanted.Count(w => present.Exists(w.Matches)) / (double)wanted.Count;
 }
 
 /// <param name="Suggested">Looks built into the dock; others are offered but not preselected.</param>
@@ -55,8 +83,10 @@ public static class DockLearning
     static readonly HashSet<string> Peripheral = new(StringComparer.OrdinalIgnoreCase)
         { "Mouse", "Keyboard", "DiskDrive", "Monitor", "Camera", "Image", "MEDIA", "AudioEndpoint", "Printer", "WPD", "Bluetooth", "SmartCardReader" };
 
+    internal static bool IsPeripheral(DeviceInfo d) => Peripheral.Contains(d.Class);
+
     // Everything Windows considers part of the computer shares one pseudo container.
-    static bool HasOwnContainer(DeviceInfo d)
+    internal static bool HasOwnContainer(DeviceInfo d)
         => d.ContainerId is { } c && !c.StartsWith("{00000000-0000-0000-", StringComparison.Ordinal);
 
     /// <summary>Devices that appeared between the undocked and the docked snapshot.</summary>

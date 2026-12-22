@@ -34,7 +34,12 @@ static class AtomicJson
 
 public sealed class SettingsStore(string path)
 {
-    public AppSettings Load() => (AtomicJson.Read(path, CoreJson.Default.AppSettings) ?? new()).Normalize();
+    public AppSettings Load()
+    {
+        var firstStart = !File.Exists(path);
+        return (AtomicJson.Read(path, CoreJson.Default.AppSettings) ?? new() { SetupDone = !firstStart }).Normalize();
+    }
+
     public void Save(AppSettings settings) => AtomicJson.Write(path, settings, CoreJson.Default.AppSettings);
 }
 

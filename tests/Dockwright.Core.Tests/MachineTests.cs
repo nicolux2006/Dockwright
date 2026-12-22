@@ -320,4 +320,47 @@ public class MachineTests
         Assert.Empty(Do(new LidChanged(true)));
         Assert.Empty(Do(new DockObserved(true)));
     }
+
+    // --- the list of docks was edited; nothing was plugged or unplugged
+    [Fact]
+    public void Confirming_the_attached_dock_applies_it_without_explorer_restart()
+    {
+        Start();
+        Assert.Equal([new KeepAwake(true, false), new SetLidOverride(LidScope.AcAndDc)], Do(new DockListChanged(true)));
+        Assert.True(_m.Docked);
+    }
+
+    [Fact]
+    public void Rejecting_the_attached_dock_releases_it_without_explorer_restart()
+    {
+        Start(docked: true);
+        Assert.Equal([new KeepAwake(false, false), new SetLidOverride(LidScope.Dc)], Do(new DockListChanged(false)));
+    }
+
+    [Fact]
+    public void Confirming_a_dock_ends_a_running_grace()
+    {
+        Start();
+        Do(new LidChanged(true));
+        Assert.Contains(new CancelTimer(TimerId.Lid), Do(new DockListChanged(true)));
+        Assert.Empty(Fire(TimerId.Lid));
+    }
+
+    [Fact]
+    public void Editing_the_list_drops_a_pending_debounce()
+    {
+        Start();
+        Do(new DockObserved(true));
+        Assert.Contains(new CancelTimer(TimerId.Debounce), Do(new DockListChanged(true)));
+        Assert.Empty(Fire(TimerId.Debounce));
+    }
+
+    [Fact]
+    public void Editing_the_list_while_paused_does_nothing_visible()
+    {
+        Start();
+        Do(new Pause(null));
+        Assert.Empty(Do(new DockListChanged(true)));
+        Assert.Contains(new KeepAwake(true, false), Do(new Unpause()));
+    }
 }
