@@ -55,6 +55,15 @@ public sealed class SettingsAndHostTests : IDisposable
     }
 
     [Fact]
+    public void Options_missing_in_an_older_file_get_their_defaults()
+    {
+        File.WriteAllText(File_, """{"dockWake":{"options":{"graceMinutes":5},"docks":[{"id":"1","name":"A","devices":[]}]}}""");
+        var d = new SettingsStore(File_).Load().DockWake;
+        Assert.Equal(new DockWakeOptions { GraceMinutes = 5 }, d.Options);
+        Assert.True(d.Docks[0].Enabled);
+    }
+
+    [Fact]
     public void Lid_backup_survives_and_broken_backup_is_ignored()
     {
         var path = Path.Combine(_dir, "lid.json");

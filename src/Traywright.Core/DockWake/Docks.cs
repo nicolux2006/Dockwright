@@ -12,7 +12,8 @@ public sealed record DockFingerprint(string Bus, string HardwareId, string? Seri
         var parts = device.InstanceId.Split('\\');
         if (parts.Length != 3 || parts[0].ToUpperInvariant() is not ("USB" or "USB4")) return null;
         var hardware = parts[1].ToUpperInvariant();
-        if (!hardware.StartsWith("VID_", StringComparison.Ordinal)) return null;
+        // Interfaces (MI_xx) are already covered by their composite parent.
+        if (!hardware.StartsWith("VID_", StringComparison.Ordinal) || hardware.Contains("&MI_")) return null;
         // Windows generates ids containing '&' from the port; everything else is a real serial number.
         var serial = parts[2].Contains('&') ? null : parts[2].ToUpperInvariant();
         return new(parts[0].ToUpperInvariant(), hardware, serial, device.Name);
@@ -24,10 +25,10 @@ public sealed record DockFingerprint(string Bus, string HardwareId, string? Seri
 
 public sealed record DockProfile
 {
-    public string Id { get; init; } = "";
-    public string Name { get; init; } = "";
-    public bool Enabled { get; init; } = true;
-    public List<DockFingerprint> Devices { get; init; } = [];
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public List<DockFingerprint> Devices { get; set; } = [];
 }
 
 public static class DockMatcher
@@ -52,7 +53,11 @@ public sealed record DockCandidate(DockFingerprint Fingerprint, bool Suggested);
 public static class DockLearning
 {
     static readonly HashSet<string> Peripheral = new(StringComparer.OrdinalIgnoreCase)
-        { "Mouse", "Keyboard", "DiskDrive", "Monitor", "Camera", "Image", "Printer", "WPD", "Bluetooth", "SmartCardReader" };
+        { "Mouse", "Keyboard", "DiskDrive", "Monitor", "Camera", "Image", "MEDIA", "AudioEndpoint", "Printer", "WPD", "Bluetooth", "SmartCardReader" };
+
+    // Everything Windows considers part of the computer shares one pseudo container.
+    static bool HasOwnContainer(DeviceInfo d)
+        => d.ContainerId is { } c && !c.StartsWith("{00000000-0000-0000-", StringComparison.Ordinal);
 
     /// <summary>Devices that appeared between the undocked and the docked snapshot.</summary>
     public static IReadOnlyList<DockCandidate> Compare(IEnumerable<DeviceInfo> undocked, IEnumerable<DeviceInfo> docked)
@@ -60,7 +65,7 @@ public static class DockLearning
         var known = undocked.Select(d => d.InstanceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var added = docked.Where(d => !known.Contains(d.InstanceId)).ToList();
         // A mouse or stick consists of several devices sharing one container.
-        var peripherals = added.Where(d => d.ContainerId is not null && Peripheral.Contains(d.Class))
+        var peripherals = added.Where(d => HasOwnContainer(d) && Peripheral.Contains(d.Class))
             .Select(d => d.ContainerId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return [.. added
             .Select(d => (Device: d, Fingerprint: DockFingerprint.From(d)))

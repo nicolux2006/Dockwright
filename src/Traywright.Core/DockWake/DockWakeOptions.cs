@@ -1,19 +1,20 @@
 namespace Traywright.Core.DockWake;
 
+/// <remarks>"set" instead of "init": the JSON source generator would otherwise reset missing values to false or 0.</remarks>
 public sealed record DockWakeOptions
 {
     public const int LowBatteryPercent = 15;
 
-    public bool RestartOnDock { get; init; } = true;
-    public bool RestartOnUndock { get; init; } = true;
-    public bool ReopenFolders { get; init; } = true;
-    public bool KeepDisplayOn { get; init; }
-    public bool StayAwakeLidClosed { get; init; } = true;
-    public bool GraceEnabled { get; init; } = true;
-    public int GraceMinutes { get; init; } = 3;
-    public int UndockDelaySeconds { get; init; } = 10;
-    public bool LockOnLidClose { get; init; } = true;
-    public int DebounceSeconds { get; init; } = 2;
+    public bool RestartOnDock { get; set; } = true;
+    public bool RestartOnUndock { get; set; } = true;
+    public bool ReopenFolders { get; set; } = true;
+    public bool KeepDisplayOn { get; set; }
+    public bool StayAwakeLidClosed { get; set; } = true;
+    public bool GraceEnabled { get; set; } = true;
+    public int GraceMinutes { get; set; } = 3;
+    public int UndockDelaySeconds { get; set; } = 10;
+    public bool LockOnLidClose { get; set; } = true;
+    public int DebounceSeconds { get; set; } = 2;
 
     /// <summary>Brings hand-edited values back into their allowed range.</summary>
     public DockWakeOptions Normalize() => this with
