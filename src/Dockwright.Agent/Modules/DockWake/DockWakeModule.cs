@@ -49,7 +49,7 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
     public DockTracker? Tracker => _tracker;
     public string Status => !agent.Settings.SetupDone ? Strings.SetupPending
         : _machine.Paused ? Strings.PausedStatus
-        : _machine.Docked ? Strings.Docked(_dock?.Name)
+        : _machine.Docked ? Strings.Docked(_dock?.Name, Settings.Options.StayAwake)
         : Settings.Docks.Count == 0 ? Strings.NoDock : Strings.Undocked;
 
     public IReadOnlyList<ModuleMenuItem> MenuItems => !_started ? [] :

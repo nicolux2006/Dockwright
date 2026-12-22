@@ -94,8 +94,10 @@ static class Updater
             var manifest = File.ReadAllBytes(ManifestPath);
             if (Verifier.Check(manifest, File.ReadAllText(SignaturePath), Current, InstallerName) is null)
             {
-                // This is the version we were updated to.
-                Directory.Delete(Folder, recursive: true);
+                // This is the version we were updated to. The installer that started us may still be running;
+                // the next start cleans up then.
+                try { Directory.Delete(Folder, recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 return null;
             }
             return JsonSerializer.Deserialize(manifest, UpdateJson.Default.UpdateManifest)!.Version;

@@ -13,7 +13,7 @@ static class Strings
     static string T(string en, string de) => _german ? de : en;
 
     public static string Exit => T("Exit", "Beenden");
-    public static string Docked(string? name) => name is null ? T("Docked, staying awake", "Angedockt, bleibt aktiv") : T($"Docked at {name}, staying awake", $"Angedockt an {name}, bleibt aktiv");
+    public static string Docked(string? name, bool awake) => (name is null ? T("Docked", "Angedockt") : T($"Docked at {name}", $"Angedockt an {name}")) + (awake ? T(", staying awake", ", bleibt aktiv") : "");
     public static string Undocked => T("Undocked", "Abgedockt");
     public static string NoDock => T("No dock detected yet", "Noch kein Dock erkannt");
     public static string PausedStatus => T("Paused", "Pausiert");

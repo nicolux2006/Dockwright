@@ -9,6 +9,11 @@ if (Get-Process Dockwright -ErrorAction Ignore) { throw 'Dockwright is running, 
 
 $data = Join-Path ([IO.Path]::GetTempPath()) "dockwright-test-$PID"
 New-Item -ItemType Directory $data | Out-Null
+# A copy without the settings window, which would otherwise take the pipe before this test does.
+$bin = New-Item -ItemType Directory "$data-bin"
+Copy-Item $Exe $bin
+$Exe = Join-Path $bin (Split-Path $Exe -Leaf)
+| Out-Null
 $env:DOCKWRIGHT_DATA = $data
 $script:failed = 0
 
@@ -111,6 +116,6 @@ finally {
     if ($script:agent -and -not $script:agent.HasExited) { $script:agent.Kill() }
     $env:DOCKWRIGHT_DATA = $null
     if ($script:failed) { '--- log'; Get-Content (Join-Path $data 'dockwright.log') -Tail 60 }
-    Remove-Item $data -Recurse -Force
+    Remove-Item $data, $bin -Recurse -Force
 }
 if ($script:failed) { "$script:failed checks failed"; exit 1 } else { 'all checks passed' }

@@ -8,8 +8,8 @@
 
 - [x] **1 Core:** settings store, module host, state machine, lid override manager, dock learning and matching, `--simulate`.
 - [ ] **2 Agent:** S0 spikes; device notifications; Explorer restart (Restart Manager, folder windows, busy detection, taskbar check); power requests; lid values; watchdog; tray; icon; release `v0.1.0`.
-- [ ] **3 Settings UI:** pipe protocol, pages, learning wizard, accessibility and scaling checks.
-- [ ] **4 Delivery:** Inno Setup, portable ZIPs x64/arm64, CI and release workflows, README.
+- [x] **3 Settings UI:** pipe protocol, pages, learning wizard, accessibility and scaling checks.
+- [x] **4 Delivery** (the release itself waits for the tests on the real dock): Inno Setup, portable ZIPs x64/arm64, CI and release workflows, README.
 
 ## Review focus
 - Undock while the lid is closed and Explorer is copying: the lid action still happens on time.
