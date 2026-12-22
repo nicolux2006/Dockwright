@@ -63,13 +63,14 @@ static unsafe class Watchdog
     public static int Recover(bool performLidAction)
     {
         var store = new GuardedBackupStore();
-        var policy = new WindowsLidPolicy();
-        var manager = new LidOverrideManager(policy, store);
+        var backup = store.Load();
+        var manager = new LidOverrideManager(new WindowsLidPolicy(), store);
         if (!manager.Recover()) return 0;
         Log.Write("agent ended unexpectedly, lid values restored");
         if (!performLidAction || !LidState.IsClosed()) return 0;
+        if (backup?.Overridden(PowerEvents.Read().OnBattery) is not { } action) return 0;
         var docks = new SettingsStore(Path.Combine(Log.Folder, "settings.json")).Load().DockWake.Docks;
-        if (DockMatcher.Find(docks, DeviceQuery.PresentDockDevices()) is null) PowerActions.Perform(manager.Original(PowerEvents.Read().OnBattery));
+        if (DockMatcher.Find(docks, DeviceQuery.PresentDockDevices()) is null) PowerActions.Perform(action);
         return 0;
     }
 

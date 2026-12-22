@@ -19,3 +19,4 @@
 17. **Settings types use `set`, not `init`.** The JSON source generator resets missing `init` properties to false or 0, which would switch off options added later.
 18. **Tray icon as embedded .ico files**, chosen by taskbar theme and DPI.
 19. **Renamed from Traywright to Dockwright** (2026-12-22), because the tool is about docking stations. On the first start settings and learned docks are copied once from `%LOCALAPPDATA%\Traywright`; the old folder stays. Old `Run` and `RunOnce` entries are removed after lid values left behind by a crash are restored. Dockwright does not start while the old version runs. The module keeps its name DockWake.
+20. **The watchdog performs the lid action only if the current power source was overridden.** Otherwise Windows already did what the user configured, for example staying on with an external monitor on mains.

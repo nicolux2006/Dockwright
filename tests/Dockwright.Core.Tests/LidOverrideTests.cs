@@ -134,4 +134,13 @@ public class LidOverrideTests
         Assert.Equal((LidAction.Sleep, LidAction.Hibernate), (Ac, Dc));
         Assert.Null(_s.Saved);
     }
+
+    [Fact]
+    public void After_a_crash_only_an_overridden_power_source_needs_the_original_action()
+    {
+        New().Apply(LidScope.Dc);
+        Assert.Equal(LidAction.Hibernate, _s.Saved!.Overridden(onBattery: true));
+        // Windows handled the lid itself on mains, so nobody must act now.
+        Assert.Null(_s.Saved!.Overridden(onBattery: false));
+    }
 }

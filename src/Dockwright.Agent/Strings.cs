@@ -24,8 +24,8 @@ static class Strings
     public static string Learn => T("Learn a dock…", "Dock anlernen…");
     public static string LearnCancel => T("Cancel learning", "Anlernen abbrechen");
     public static string LearnUndocked => T("Dock is unplugged, continue", "Dock ist abgesteckt, weiter");
-    public static string LearnStep1 => T("Step 1 of 2: unplug the dock, wait a few seconds, then choose “Dock is unplugged, continue” in this menu.",
-        "Schritt 1 von 2: Dock abstecken, ein paar Sekunden warten, dann hier im Menü „Dock ist abgesteckt, weiter“ wählen.");
+    public static string LearnStep1 => T("Step 1 of 2: open the lid, unplug the dock, wait a few seconds, then choose “Dock is unplugged, continue” in this menu.",
+        "Schritt 1 von 2: Deckel aufklappen, Dock abstecken, ein paar Sekunden warten, dann hier im Menü „Dock ist abgesteckt, weiter“ wählen.");
     public static string LearnStep2 => T("Step 2 of 2: plug the dock in now. The rest happens by itself.",
         "Schritt 2 von 2: Jetzt das Dock anstecken. Der Rest geht von selbst.");
     public static string LearnDone(string name, int devices) => T($"“{name}” learned, recognized by {devices} built-in devices.", $"„{name}“ angelernt, erkannt an {devices} fest eingebauten Geräten.");

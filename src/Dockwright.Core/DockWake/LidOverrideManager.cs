@@ -4,7 +4,11 @@ namespace Dockwright.Core.DockWake;
 public enum LidAction { Nothing = 0, Sleep = 1, Hibernate = 2, Shutdown = 3 }
 
 /// <summary>Original values of one power plan. A null value was not changed by us.</summary>
-public sealed record LidBackup(Guid Scheme, LidAction? Ac, LidAction? Dc);
+public sealed record LidBackup(Guid Scheme, LidAction? Ac, LidAction? Dc)
+{
+    /// <summary>The suppressed action, or null if Windows handles the lid itself on this power source.</summary>
+    public LidAction? Overridden(bool onBattery) => onBattery ? Dc : Ac;
+}
 
 public interface ILidPolicy
 {
