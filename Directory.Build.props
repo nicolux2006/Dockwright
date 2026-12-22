@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version>0.1.0</Version>
+    <Authors>Nicolux2006</Authors>
+    <Product>Traywright</Product>
+    <Copyright>Copyright (c) 2026 Nico Pahatz</Copyright>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,16 @@
+# Technical decisions
+
+1. **Pure state machine.** `DockWakeMachine` maps events to effects. It knows no clock and no Win32; timers are effects (`StartTimer`) answered by `TimerElapsed`. The simulator and the real agent run the same logic.
+2. **Debounce restarts only when the observed dock state flips**, so unrelated device noise cannot delay an action.
+3. **After resume** the dock state is ignored for 3 s, then debounced as usual.
+4. **Lid closed, undocked, on battery at start or after resume** runs the short undock delay and then the original action. Otherwise a spurious wake in a bag would keep the laptop running, because the lid action is overridden.
+5. **A dock seen while a lid timer runs holds that timer** until the debounce decides. If the dock vanishes again, the short undock delay applies.
+6. **Charger plugged in during the grace period:** the grace period continues, then the original action for mains power applies.
+7. **Pausing** releases everything (power request, lid values). Resuming adopts the current state like a program start, without an Explorer restart.
+8. **Deferred Explorer restarts collapse** into one, however often the dock state changes meanwhile. The power request does not wait for Explorer, because a running copy needs the laptop awake.
+9. **Lid values are only restored if they still hold our value** (0). Anything else was set by the user and wins. Limit: a user choosing "do nothing" while it is overridden cannot be told apart from our own value.
+10. **Dock match:** at least half of the learned devices must be present. Devices with a real serial number must match it exactly.
+11. **Watchdog is the same EXE** with a start parameter. A `RunOnce` entry additionally covers power loss, even without autostart.
+12. **Settings UI is self-contained**, so no separate Windows App Runtime installation is needed.
+13. **A power request is held during the grace period and the undock delay.** With Modern Standby the closed lid turns the display off, which may let the machine enter standby. It is released before the original lid action runs.
+14. **Simulation** drives the real state machine with virtual time and only logs the effects.
