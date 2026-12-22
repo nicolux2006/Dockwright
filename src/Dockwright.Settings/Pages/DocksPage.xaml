@@ -1,0 +1,19 @@
+<UserControl x:Class="Dockwright.Settings.Pages.DocksPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Dockwright.Settings" xmlns:c="using:CommunityToolkit.WinUI.Controls">
+    <StackPanel Style="{StaticResource PageStack}">
+        <TextBlock Text="{x:Bind l:S.Docks}" Style="{StaticResource PageTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.DetectDocks}" Description="{x:Bind l:S.DetectDocksHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE721;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="Detect" Toggled="OnDetect" />
+        </c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.KnownDocks}" Style="{StaticResource SectionTitle}" />
+        <TextBlock x:Name="Empty" Text="{x:Bind l:S.NoDocks}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <StackPanel x:Name="Known" Spacing="4" />
+        <TextBlock x:Name="RejectedTitle" Text="{x:Bind l:S.Rejected}" Style="{StaticResource SectionTitle}" />
+        <StackPanel x:Name="Rejected" Spacing="4" />
+        <TextBlock Text="{x:Bind l:S.NotDetected}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard x:Name="LearnCard" Header="{x:Bind l:S.LearnManually}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7BE;" /></c:SettingsCard.HeaderIcon>
+            <Button Content="{x:Bind l:S.Learn}" Click="OnLearn" AutomationProperties.Name="{x:Bind l:S.LearnManually}" />
+        </c:SettingsCard>
+    </StackPanel>
+</UserControl>

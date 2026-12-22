@@ -304,7 +304,7 @@ public sealed class DockWakeMachine
     void ApplyAwake()
     {
         var active = _running && !_paused;
-        var wanted = new KeepAwake(active && (Docked || _lidWait != LidWait.None), active && Docked && _options.KeepDisplayOn);
+        var wanted = new KeepAwake(active && ((Docked && _options.StayAwake) || _lidWait != LidWait.None), active && Docked && _options is { StayAwake: true, KeepDisplayOn: true });
         if (wanted == _awake) return;
         Emit(_awake = wanted);
     }

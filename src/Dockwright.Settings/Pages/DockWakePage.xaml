@@ -1,0 +1,26 @@
+<UserControl x:Class="Dockwright.Settings.Pages.DockWakePage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Dockwright.Settings" xmlns:c="using:CommunityToolkit.WinUI.Controls">
+    <StackPanel Style="{StaticResource PageStack}">
+        <TextBlock Text="DockWake" Style="{StaticResource PageTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.ModuleOn}" Description="{x:Bind l:S.ModuleHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7F8;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="Module" Toggled="OnModule" />
+        </c:SettingsCard>
+        <StackPanel x:Name="Details" Spacing="4">
+        <TextBlock Text="{x:Bind l:S.Explorer}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.RestartOnDock}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="RestartOnDock" Toggled="OnChanged" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.RestartOnUndock}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="RestartOnUndock" Toggled="OnChanged" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.ReopenFolders}" Description="{x:Bind l:S.ReopenFoldersHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="ReopenFolders" Toggled="OnChanged" /></c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Awake}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.StayAwake}" Description="{x:Bind l:S.StayAwakeHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="StayAwake" Toggled="OnChanged" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.KeepDisplayOn}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="KeepDisplayOn" Toggled="OnChanged" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.StayAwakeLidClosed}" Description="{x:Bind l:S.StayAwakeLidClosedHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="StayAwakeLidClosed" Toggled="OnChanged" /></c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Battery}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.Grace}" Description="{x:Bind l:S.GraceHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="GraceEnabled" Toggled="OnChanged" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.GraceMinutes}"><NumberBox x:Name="GraceMinutes" Minimum="1" Maximum="15" SpinButtonPlacementMode="Inline" ValueChanged="OnNumber" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.LockOnClose}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="LockOnLidClose" Toggled="OnChanged" /></c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Advanced}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.UndockDelay}" Description="{x:Bind l:S.UndockDelayHint}"><NumberBox x:Name="UndockDelaySeconds" Minimum="0" Maximum="120" SpinButtonPlacementMode="Inline" ValueChanged="OnNumber" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.Debounce}" Description="{x:Bind l:S.DebounceHint}"><NumberBox x:Name="DebounceSeconds" Minimum="1" Maximum="30" SpinButtonPlacementMode="Inline" ValueChanged="OnNumber" /></c:SettingsCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

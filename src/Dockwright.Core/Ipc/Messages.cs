@@ -61,6 +61,9 @@ public sealed class PipeState
     public List<RecentAction> Recent { get; set; } = [];
     /// <summary>Counts up when the window should come to the front.</summary>
     public int Activate { get; set; }
+    public bool DryRun { get; set; }
+    /// <summary>Portable copies are told about updates but do not install them.</summary>
+    public bool Portable { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = false, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]

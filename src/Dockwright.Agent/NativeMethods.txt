@@ -127,3 +127,11 @@ PeekMessage
 WM_CLOSE
 RmCancelCurrentTask
 SendMessageTimeout
+DEVPKEY_Device_Parent
+DEVPKEY_Device_RemovalPolicy
+DEVPKEY_Device_BusReportedDeviceDesc
+DEVPKEY_Device_Service
+AllowSetForegroundWindow
+SetMenuDefaultItem
+WM_LBUTTONDBLCLK
+NIN_BALLOONUSERCLICK

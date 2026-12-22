@@ -16,64 +16,93 @@ interface IAgentServices
     void SaveSettings();
     void Exit();
     void Notify(string title, string text);
-    /// <summary>Tray icon, tooltip or menu may look different now.</summary>
+    /// <summary>Adds a line to "recent actions" in the settings window.</summary>
+    void Recent(string text);
+    /// <summary>Tray icon, tooltip, menu or settings window may look different now.</summary>
     void StatusChanged();
 }
 
-/// <summary>Feeds Windows events into <see cref="DockWakeMachine"/> and executes its effects.</summary>
+/// <summary>
+/// Feeds Windows events into <see cref="DockWakeMachine"/> and executes its effects. Until the
+/// setup is finished the machine is never started, so only the dock detection runs.
+/// </summary>
 sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
 {
-    static readonly TimeSpan LearnSettleTime = TimeSpan.FromSeconds(6);
-    const nuint LearnTimer = 100;
-
     DockWakeMachine _machine = new();
     MessageWindow? _window;
     PowerEvents? _powerEvents;
     PowerKeeper? _power;
-    DeviceWatcher? _devices;
+    DockTracker? _tracker;
     LidOverrideManager? _lid;
     Process? _watchdog;
     DockProfile? _dock;
-    List<DeviceInfo>? _undockedDevices;
-    bool _learning, _restarting, _restartAgain, _started;
-    int _deviceEventPending;
+    bool _restarting, _restartAgain, _started;
 
     DockWakeSettings Settings => agent.Settings.DockWake;
 
     public string Id => "dockwake";
     public string Name => "DockWake";
     public bool Active => _machine.Docked && !_machine.Paused;
-    public string Status => _machine.Paused ? Strings.PausedStatus
+    public bool Docked => _machine.Docked;
+    public bool Paused => _machine.Paused;
+    public bool PolicyManaged { get; private set; }
+    public DockTracker? Tracker => _tracker;
+    public string Status => !agent.Settings.SetupDone ? Strings.SetupPending
+        : _machine.Paused ? Strings.PausedStatus
         : _machine.Docked ? Strings.Docked(_dock?.Name)
         : Settings.Docks.Count == 0 ? Strings.NoDock : Strings.Undocked;
 
-    public IReadOnlyList<ModuleMenuItem> MenuItems =>
+    public IReadOnlyList<ModuleMenuItem> MenuItems => !_started ? [] :
     [
-        new(Strings.RestartExplorer, () => Feed(new ManualRestart())),
+        .. Settings.Docks.Where(d => d.Origin == DockOrigin.Undecided).Take(1).SelectMany(d => (ModuleMenuItem[])
+        [
+            new(Strings.IsDock(d.Name), () => _tracker?.Decide(d.Id, true)),
+            new(Strings.IsNoDock(d.Name), () => _tracker?.Decide(d.Id, false)),
+        ]),
+        new(Strings.RestartExplorer, RestartNow),
         .. _machine.Paused
-            ? (ModuleMenuItem[])[new(Strings.Unpause, () => Feed(new Unpause()))]
-            : [new(Strings.PauseHour, () => Feed(new Pause(TimeSpan.FromHours(1)))), new(Strings.PauseUntilRestart, () => Feed(new Pause(null)))],
-        .. _learning
-            ? (ModuleMenuItem[])[.. _undockedDevices is null ? [new ModuleMenuItem(Strings.LearnUndocked, LearnUndocked)] : (ModuleMenuItem[])[], new(Strings.LearnCancel, StopLearning)]
-            : [new(Strings.Learn, StartLearning)],
+            ? (ModuleMenuItem[])[new(Strings.Unpause, Unpause)]
+            : [new(Strings.PauseHour, () => Pause(TimeSpan.FromHours(1))), new(Strings.PauseUntilRestart, () => Pause(null))],
     ];
+
+    public void RestartNow() => Feed(new ManualRestart());
+    public void Pause(TimeSpan? duration) => Feed(new Pause(duration));
+    public void Unpause() => Feed(new Unpause());
+    public void OptionsChanged() => Feed(new OptionsChanged(Settings.Options));
 
     public void Start()
     {
         _machine = new();
+        _dock = null;
         _window = new MessageWindow("Dockwright DockWake", OnMessage);
+        var setupDone = agent.Settings.SetupDone;
+        _tracker = new DockTracker(agent, _window, observeOnly: !setupDone);
+        if (!setupDone)
+        {
+            Log.Write("setup not finished: only watching for docks");
+            _tracker.Start();
+            return;
+        }
+
         ILidPolicy policy = agent.DryRun ? new DryLidPolicy(new WindowsLidPolicy()) : new WindowsLidPolicy();
         _lid = new LidOverrideManager(policy, agent.DryRun ? new MemoryBackupStore() : new GuardedBackupStore());
         if (_lid.Recover()) Log.Write("lid values of an earlier crash restored");
-        if (policy.IsManagedByPolicy) { Log.Write("lid action is managed by group policy"); agent.Notify(Name, Strings.PolicyManaged); }
+        PolicyManaged = policy.IsManagedByPolicy;
+        if (PolicyManaged) { Log.Write("lid action is managed by group policy"); agent.Notify(Name, Strings.PolicyManaged); }
         _power = new PowerKeeper();
         if (!agent.DryRun) StartWatchdog();
 
         var lidClosed = LidState.IsClosed();
+        _tracker.Observed += ObserveDock;
+        _tracker.ListChanged += () =>
+        {
+            if (_tracker?.Current is { } dock) _dock = dock;
+            Feed(new DockListChanged(_tracker?.Current is not null));
+        };
         // From here on changes are reported; the state read below is the baseline.
-        _devices = new DeviceWatcher(OnDevicesChanged);
+        _tracker.Start();
         _powerEvents = new PowerEvents(_window.Handle);
-        _dock = FindDock();
+        _dock = _tracker.Current;
         var (onBattery, percent) = PowerEvents.Read();
         _started = true;
         Feed(new Started(Settings.Options, _dock is not null, lidClosed, onBattery, percent));
@@ -81,11 +110,10 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
 
     public void Stop(bool sessionEnding)
     {
-        StopLearning();
         if (_started) Feed(new Stopping(sessionEnding));
         _started = false;
         FileOperations.StopWatching();
-        _devices?.Dispose();
+        _tracker?.Dispose();
         _powerEvents?.Dispose();
         _power?.Dispose();
         _window?.Dispose();
@@ -97,7 +125,8 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
             if (!w.HasExited) w.Kill();
             w.Dispose();
         }
-        (_devices, _powerEvents, _power, _window, _lid) = (null, null, null, null, null);
+        (_tracker, _powerEvents, _power, _window, _lid) = (null, null, null, null, null);
+        _machine = new();
     }
 
     void StartWatchdog()
@@ -118,15 +147,12 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
     {
         switch (message)
         {
-            case PInvoke.WM_TIMER when wParam == LearnTimer:
-                PInvoke.KillTimer(_window!.Handle, wParam);
-                FinishLearning();
-                return 0;
+            case PInvoke.WM_TIMER when _tracker?.OnTimer(wParam) == true: return 0;
             case PInvoke.WM_TIMER:
                 var timer = (TimerId)(int)(wParam - 1);
                 PInvoke.KillTimer(_window!.Handle, wParam);
                 // Never decide on a stale device list.
-                if (timer is TimerId.Debounce or TimerId.ResumeSettle) ObserveDock();
+                if (timer is TimerId.Debounce or TimerId.ResumeSettle) _tracker!.Refresh();
                 Feed(new TimerElapsed(timer));
                 return 0;
             case PInvoke.WM_CLOSE: agent.Exit(); return 0;
@@ -144,7 +170,7 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
             case PInvoke.PBT_APMSUSPEND: Feed(new Suspending()); break;
             case PInvoke.PBT_APMRESUMEAUTOMATIC:
                 Feed(new Resumed());
-                ObserveDock();
+                _tracker!.Refresh();
                 break;
             case PInvoke.PBT_POWERSETTINGCHANGE:
                 var setting = (POWERBROADCAST_SETTING*)data;
@@ -160,31 +186,10 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
         }
     }
 
-    // Runs on a system thread; a dock causes dozens of events, one scan at a time is enough.
-    void OnDevicesChanged()
-    {
-        if (Interlocked.Exchange(ref _deviceEventPending, 1) == 1) return;
-        _window?.Post(() =>
-        {
-            Volatile.Write(ref _deviceEventPending, 0);
-            if (!_started) return;
-            ObserveDock();
-            if (_learning && _undockedDevices is not null) StartTimerCore(LearnTimer, LearnSettleTime);
-        });
-    }
-
-    DockProfile? FindDock()
-    {
-        var present = DeviceQuery.PresentDockDevices();
-        if (!_started) Log.Write($"{Settings.Docks.Count} docks known, {present.Count} USB devices present");
-        return DockMatcher.Find(Settings.Docks, present);
-    }
-
     void ObserveDock()
     {
-        var dock = FindDock();
-        if (dock is not null) _dock = dock;
-        Feed(new DockObserved(dock is not null));
+        if (_tracker!.Current is { } dock) _dock = dock;
+        Feed(new DockObserved(_tracker.Current is not null));
     }
 
     // --- effects
@@ -198,9 +203,19 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
         {
             Log.Write($"  {effect}");
             RunLogged(effect.GetType().Name, () => Execute(effect));
+            if (Describe(effect) is { } text) agent.Recent(text);
         }
         agent.StatusChanged();
     }
+
+    string? Describe(DockWakeEffect effect) => effect switch
+    {
+        KeepAwake { System: true } => Strings.RecentAwake,
+        KeepAwake => Strings.RecentNormal,
+        PerformOriginalLidAction => Strings.RecentLid,
+        LockSession => Strings.RecentLocked,
+        _ => null,
+    };
 
     void Execute(DockWakeEffect effect)
     {
@@ -238,6 +253,7 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
             window.Post(() =>
             {
                 _restarting = false;
+                if (result != RestartResult.Busy) agent.Recent(Strings.RecentRestart(result == RestartResult.Failed));
                 if (result == RestartResult.Busy) Feed(new ExplorerBusy());
                 else if (result == RestartResult.Failed) agent.Notify(Name, Strings.TaskbarMissing);
                 else if (_restartAgain) { _restartAgain = false; RestartExplorerAsync(); return; }
@@ -254,45 +270,5 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
     {
         try { action(); }
         catch (Exception e) { Log.Write($"{what} failed: {e.Message}"); }
-    }
-
-    // --- learning through notifications, until the settings window exists
-
-    void StartLearning()
-    {
-        _learning = true;
-        agent.Notify(Name, Strings.LearnStep1);
-    }
-
-    void LearnUndocked()
-    {
-        _undockedDevices = DeviceQuery.PresentDevices();
-        Log.Write($"learning: {_undockedDevices.Count} devices without dock");
-        agent.Notify(Name, Strings.LearnStep2);
-    }
-
-    void StopLearning()
-    {
-        (_learning, _undockedDevices) = (false, null);
-        if (_window is not null) PInvoke.KillTimer(_window.Handle, LearnTimer);
-    }
-
-    void FinishLearning()
-    {
-        if (_undockedDevices is not { } before) return;
-        var candidates = DockLearning.Compare(before, DeviceQuery.PresentDevices());
-        foreach (var c in candidates) Log.Write($"learning: {(c.Suggested ? "+" : "-")} {c.Fingerprint}");
-        var devices = candidates.Where(c => c.Suggested).Select(c => c.Fingerprint).ToList();
-        if (devices.Count == 0)
-        {
-            if (candidates.Count > 0) agent.Notify(Name, Strings.LearnNothing);
-            return;
-        }
-        var dock = new DockProfile { Id = Guid.NewGuid().ToString("N"), Name = Strings.DockName(Settings.Docks.Count + 1), Devices = devices };
-        Settings.Docks.Add(dock);
-        agent.SaveSettings();
-        StopLearning();
-        agent.Notify(Name, Strings.LearnDone(dock.Name, devices.Count));
-        ObserveDock();
     }
 }

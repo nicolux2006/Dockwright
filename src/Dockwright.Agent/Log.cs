@@ -6,7 +6,8 @@ static class Log
     const long MaxBytes = 512 * 1024;
     static readonly Lock Gate = new();
 
-    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockwright");
+    /// <summary>DOCKWRIGHT_DATA redirects settings and log, for tests next to a real installation.</summary>
+    public static string Folder { get; } = Environment.GetEnvironmentVariable("DOCKWRIGHT_DATA") is { Length: > 0 } folder ? folder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockwright");
     public static string FilePath { get; } = Path.Combine(Folder, "dockwright.log");
 
     public static void Write(string message)

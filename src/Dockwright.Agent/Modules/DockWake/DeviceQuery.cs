@@ -38,14 +38,29 @@ static unsafe class DeviceQuery
         }
     }
 
+    static readonly string[] AnalysisBuses = ["USB", "USB4", "PCI"];
+
+    /// <summary>Everything <see cref="DockDetector"/> looks at.</summary>
+    public static List<DeviceInfo> DevicesForAnalysis() => [.. AnalysisBuses.SelectMany(PresentIds).Select(Describe)];
+
     static DeviceInfo Describe(string id)
     {
+        const uint ExpectNoRemoval = 1;
         uint node;
         fixed (char* p = id)
             if (PInvoke.CM_Locate_DevNode(&node, p, 0) != CONFIGRET.CR_SUCCESS) return new(id, "", "", null);
         return new(id, Text(node, PInvoke.DEVPKEY_Device_Class) ?? "",
             Text(node, PInvoke.DEVPKEY_Device_FriendlyName) ?? Text(node, PInvoke.DEVPKEY_Device_DeviceDesc) ?? "",
-            Container(node));
+            Container(node), Text(node, PInvoke.DEVPKEY_Device_Parent), Number(node, PInvoke.DEVPKEY_Device_RemovalPolicy) > ExpectNoRemoval,
+            Text(node, PInvoke.DEVPKEY_Device_BusReportedDeviceDesc), Text(node, PInvoke.DEVPKEY_Device_Service));
+    }
+
+    static uint Number(uint node, DEVPROPKEY key)
+    {
+        uint value = 0;
+        uint size = sizeof(uint);
+        DEVPROPTYPE type;
+        return PInvoke.CM_Get_DevNode_Property(node, &key, &type, (byte*)&value, &size, 0) == CONFIGRET.CR_SUCCESS ? value : 0;
     }
 
     static string? Text(uint node, DEVPROPKEY key)

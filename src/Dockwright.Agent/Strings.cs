@@ -15,22 +15,12 @@ static class Strings
     public static string Exit => T("Exit", "Beenden");
     public static string Docked(string? name) => name is null ? T("Docked, staying awake", "Angedockt, bleibt aktiv") : T($"Docked at {name}, staying awake", $"Angedockt an {name}, bleibt aktiv");
     public static string Undocked => T("Undocked", "Abgedockt");
-    public static string NoDock => T("No dock learned yet", "Noch kein Dock angelernt");
+    public static string NoDock => T("No dock detected yet", "Noch kein Dock erkannt");
     public static string PausedStatus => T("Paused", "Pausiert");
     public static string RestartExplorer => T("Restart Explorer now", "Explorer jetzt neu starten");
     public static string PauseHour => T("Pause for 1 hour", "Automatik 1 Stunde pausieren");
     public static string PauseUntilRestart => T("Pause until restart", "Automatik bis zum Neustart pausieren");
     public static string Unpause => T("Resume automation", "Automatik fortsetzen");
-    public static string Learn => T("Learn a dock…", "Dock anlernen…");
-    public static string LearnCancel => T("Cancel learning", "Anlernen abbrechen");
-    public static string LearnUndocked => T("Dock is unplugged, continue", "Dock ist abgesteckt, weiter");
-    public static string LearnStep1 => T("Step 1 of 2: open the lid, unplug the dock, wait a few seconds, then choose “Dock is unplugged, continue” in this menu.",
-        "Schritt 1 von 2: Deckel aufklappen, Dock abstecken, ein paar Sekunden warten, dann hier im Menü „Dock ist abgesteckt, weiter“ wählen.");
-    public static string LearnStep2 => T("Step 2 of 2: plug the dock in now. The rest happens by itself.",
-        "Schritt 2 von 2: Jetzt das Dock anstecken. Der Rest geht von selbst.");
-    public static string LearnDone(string name, int devices) => T($"“{name}” learned, recognized by {devices} built-in devices.", $"„{name}“ angelernt, erkannt an {devices} fest eingebauten Geräten.");
-    public static string LearnNothing => T("Something was plugged in, but it does not look like a dock. Still waiting for the dock.",
-        "Es wurde etwas angesteckt, das nicht nach einem Dock aussieht. Ich warte weiter auf das Dock.");
     public static string DockName(int number) => $"Dock {number}";
     public static string RestartDeferred => T("Explorer is still copying, moving or deleting files. It will be restarted when that is done.",
         "Der Explorer kopiert, verschiebt oder löscht noch Dateien. Der Neustart folgt, sobald das fertig ist.");
@@ -39,4 +29,23 @@ static class Strings
     public static string PolicyManaged => T("The lid action is set by a group policy and stays unchanged.", "Die Deckel-Aktion ist per Gruppenrichtlinie vorgegeben und bleibt unverändert.");
     public static string Elevated => T("Dockwright must not run as administrator.", "Dockwright darf nicht als Administrator laufen.");
     public static string PowerReason => T("DockWake keeps the laptop awake.", "DockWake hält das Notebook aktiv.");
+    public static string ModuleOff => T("Turned off", "Ausgeschaltet");
+    public static string Settings => T("Settings…", "Einstellungen…");
+    public static string ContinueSetup => T("Continue setup…", "Einrichtung fortsetzen…");
+    public static string SetupPending => T("Setup not finished yet", "Einrichtung noch nicht abgeschlossen");
+    public static string SettingsMissing => T("The settings window is missing. Please install Dockwright again.", "Das Einstellungsfenster fehlt. Bitte installiere Dockwright neu.");
+    public static string DockDetected(string name) => T($"Dock detected: {name}", $"Dock erkannt: {name}");
+    public static string AskDock(string name) => T($"Is “{name}” a docking station? Click here to answer. Until then nothing happens.",
+        $"Ist „{name}“ ein Dock? Klicke hier, um zu antworten. Bis dahin passiert nichts.");
+    public static string IsDock(string name) => T($"“{name}” is a dock", $"„{name}“ ist ein Dock");
+    public static string IsNoDock(string name) => T($"“{name}” is not a dock", $"„{name}“ ist kein Dock");
+    public static string RecentAwake => T("Keeping the laptop awake", "Notebook wird aktiv gehalten");
+    public static string RecentNormal => T("Normal power settings apply again", "Normale Energieeinstellungen gelten wieder");
+    public static string RecentLid => T("Lid action carried out", "Aktion fürs Zuklappen ausgeführt");
+    public static string RecentLocked => T("Locked after closing the lid", "Nach dem Zuklappen gesperrt");
+    public static string RecentRestart(bool failed) => failed ? T("Explorer restart failed", "Explorer-Neustart fehlgeschlagen") : T("Explorer restarted", "Explorer neu gestartet");
+    public static string InstallUpdate(string version) => T($"Install version {version} now", $"Version {version} jetzt installieren");
+    public static string UpdateReady(string version) => T($"Version {version} is ready and will be installed at the next start. You can also start it now from this menu.",
+        $"Version {version} ist bereit und wird beim nächsten Start installiert. Über das Menü geht es auch sofort.");
+    public static string UpdateAvailable(string version) => T($"Version {version} is available. Click here for details.", $"Version {version} ist verfügbar. Klicke hier für Details.");
 }

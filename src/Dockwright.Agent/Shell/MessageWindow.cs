@@ -15,7 +15,7 @@ delegate nint? MessageHandler(uint message, nuint wParam, nint lParam);
 /// </summary>
 sealed unsafe class MessageWindow : IDisposable
 {
-    const string ClassName = "DockwrightWindow";
+    public const string ClassName = "DockwrightWindow";
     const uint WorkMessage = PInvoke.WM_APP + 1;
     static readonly Dictionary<nint, MessageWindow> Windows = [];
     static bool _registered;

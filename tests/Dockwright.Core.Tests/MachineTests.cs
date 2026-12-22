@@ -363,4 +363,21 @@ public class MachineTests
         Assert.Empty(Do(new DockListChanged(true)));
         Assert.Contains(new KeepAwake(true, false), Do(new Unpause()));
     }
+
+    [Fact]
+    public void Nothing_happens_before_the_start()
+    {
+        DockWakeEvent[] events = [new DockObserved(true), new DockListChanged(true), new LidChanged(true), new PowerChanged(true, 5), new Suspending(), new Resumed(),
+            new TimerElapsed(TimerId.Debounce), new ManualRestart(), new Pause(null), new Unpause(), new OptionsChanged(new()), new ExplorerBusy(), new FileOperationsFinished(), new Stopping(false)];
+        var machine = new DockWakeMachine();
+        Assert.All(events, e => Assert.Empty(machine.Handle(e)));
+    }
+
+    [Fact]
+    public void Staying_awake_can_be_turned_off_separately()
+    {
+        Start(docked: true);
+        Assert.Equal([new KeepAwake(false, false)], Do(new OptionsChanged(new() { StayAwake = false, KeepDisplayOn = true })));
+        Assert.Equal([new KeepAwake(true, false)], Do(new OptionsChanged(new())));
+    }
 }

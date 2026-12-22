@@ -1,0 +1,49 @@
+<UserControl x:Class="Dockwright.Settings.Pages.OverviewPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Dockwright.Settings" xmlns:c="using:CommunityToolkit.WinUI.Controls">
+    <StackPanel Style="{StaticResource PageStack}">
+        <TextBlock Text="{x:Bind l:S.Overview}" Style="{StaticResource PageTitle}" />
+        <InfoBar x:Name="DryRunBar" Severity="Warning" IsClosable="False" Message="{x:Bind l:S.DryRun}" />
+        <InfoBar x:Name="PolicyBar" Severity="Informational" IsClosable="False" Message="{x:Bind l:S.Policy}" />
+        <InfoBar x:Name="QuestionBar" Severity="Warning" IsClosable="False" Message="{x:Bind l:S.QuestionHint}">
+            <InfoBar.Content>
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+                    <Button Content="{x:Bind l:S.Yes}" Style="{StaticResource AccentButtonStyle}" Click="OnYes" />
+                    <Button Content="{x:Bind l:S.No}" Click="OnNo" />
+                </StackPanel>
+            </InfoBar.Content>
+        </InfoBar>
+        <Grid ColumnSpacing="24" Padding="24" Margin="0,4,0,0" CornerRadius="{ThemeResource OverlayCornerRadius}" BorderThickness="1"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <l:DockGraphic x:Name="Graphic" Width="96" Height="96" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <TextBlock Text="DockWake" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="Status" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Grid>
+        <TextBlock Text="{x:Bind l:S.Actions}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard x:Name="RestartCard" Header="{x:Bind l:S.RestartNow}" Description="{x:Bind l:S.RestartNowHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE72C;" /></c:SettingsCard.HeaderIcon>
+            <Button Content="{x:Bind l:S.Restart}" Click="OnRestart" AutomationProperties.Name="{x:Bind l:S.RestartNow}" />
+        </c:SettingsCard>
+        <c:SettingsCard x:Name="PauseCard" Header="{x:Bind l:S.PauseTitle}" Description="{x:Bind l:S.PauseHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE769;" /></c:SettingsCard.HeaderIcon>
+            <Grid>
+                <DropDownButton x:Name="PauseButton" Content="{x:Bind l:S.Pause}">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="{x:Bind l:S.PauseHour}" Click="OnPauseHour" />
+                            <MenuFlyoutItem Text="{x:Bind l:S.PauseUntilRestart}" Click="OnPauseLong" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button x:Name="ResumeButton" Content="{x:Bind l:S.Resume}" Style="{StaticResource AccentButtonStyle}" Click="OnResume" />
+            </Grid>
+        </c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Recent}" Style="{StaticResource SectionTitle}" />
+        <TextBlock x:Name="Empty" Text="{x:Bind l:S.NothingYet}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <StackPanel x:Name="RecentList" Spacing="8" />
+    </StackPanel>
+</UserControl>

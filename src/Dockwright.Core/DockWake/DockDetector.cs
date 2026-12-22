@@ -43,8 +43,8 @@ public static partial class DockDetector
         }
         // Windows shows USB4 routers as built in and without USB children; they join a hub tree below.
         var routers = devices.Where(IsExternalRouter).ToList();
-        // Network chips of Thunderbolt 3 docks sit on PCI.
-        var pciNetwork = devices.Where(d => d.Removable && Is(d, "Net") && d.InstanceId.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase)).ToList();
+        // Network chips of Thunderbolt 3 docks sit on PCI; so do WLAN cards that some laptops report as removable.
+        var pciNetwork = devices.Where(d => clusters.Values.Any(c => c.Devices.Exists(h => Vendor(h) == IntelThunderbolt)) && d.Removable && Is(d, "Net") && d.InstanceId.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase)).ToList();
 
         var trees = Merge([.. clusters.Values.Where(c => c.Devices.Exists(IsHub))]);
         // Other USB4 devices such as disks do not turn an unrelated hub into a dock.
@@ -149,11 +149,22 @@ public static partial class DockDetector
 /// <summary>Rules for the list of known docks.</summary>
 public static class DockBook
 {
-    /// <summary>The first detected dock that is not on the list yet in any form.</summary>
+    /// <summary>
+    /// The first detected dock that is not on the list yet. One that was undecided counts as new
+    /// again when it has become certain.
+    /// </summary>
     public static DockFinding? NewFinding(IReadOnlyCollection<DockProfile> known, IReadOnlyCollection<DeviceInfo> devices)
         => DockDetector.Analyze(devices)
-            .Where(f => !known.Any(k => DockMatcher.Same(k.Devices, f.Devices)))
+            .Where(f => !known.Any(k => DockMatcher.Same(k.Devices, f.Devices) && !(k.Origin == DockOrigin.Undecided && f.Confidence == DockConfidence.Certain)))
             .OrderByDescending(f => f.Confidence).FirstOrDefault();
+
+    public static DockProfile Add(List<DockProfile> known, DockFinding finding)
+    {
+        var dock = finding.ToProfile(finding.Confidence == DockConfidence.Certain ? DockOrigin.Automatic : DockOrigin.Undecided);
+        known.RemoveAll(k => k.Origin == DockOrigin.Undecided && DockMatcher.Same(k.Devices, dock.Devices));
+        known.Add(dock);
+        return dock;
+    }
 
     /// <summary>What the user teaches replaces earlier detections and rejections of the same dock.</summary>
     public static void AddLearned(List<DockProfile> known, DockProfile dock)

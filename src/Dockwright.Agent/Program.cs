@@ -13,6 +13,12 @@ switch (args)
 {
     case ["--simulate", var target]: return Simulate(target);
     case ["--watchdog", var pid] when uint.TryParse(pid, out var agentPid): return Watchdog.Run(agentPid);
+    case ["--update"]: return Updater.CheckAndDownload();
+    case ["--quit"]: return RunningAgent.Quit();
+    case ["--uninstall"]:
+        RunningAgent.Quit();
+        Autostart.Set(false);
+        return Watchdog.Recover(performLidAction: false);
 }
 
 using var single = new Mutex(false, @"Local\Dockwright");
@@ -20,7 +26,12 @@ var free = false;
 try { free = single.WaitOne(0); }
 catch (AbandonedMutexException) { free = true; }
 // A running agent looks after the lid values itself.
-if (!free) return 0;
+if (!free)
+{
+    // Starting the program again opens its settings.
+    if (args is [] or ["--settings"]) RunningAgent.OpenSettings();
+    return 0;
+}
 if (args is ["--recover"]) return Watchdog.Recover(performLidAction: false);
 if (IsElevated()) { Log.Write(Strings.Elevated); return 3; }
 
@@ -28,7 +39,7 @@ if (LegacyVersion.IsRunning()) { Log.Write("the old version is still running, ex
 
 var dryRun = args.Contains("--dry-run");
 LegacyVersion.TakeOver(dryRun);
-new AgentApp(dryRun).Run();
+new AgentApp(dryRun).Run(openSettings: args.Contains("--settings"));
 return 0;
 
 static int Simulate(string target)

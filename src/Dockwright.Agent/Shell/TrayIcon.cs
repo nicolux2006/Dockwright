@@ -103,7 +103,7 @@ static unsafe class IconFile
     }
 }
 
-sealed record MenuEntry(string? Text, Action? Invoke = null, bool Checked = false);
+sealed record MenuEntry(string? Text, Action? Invoke = null, bool Checked = false, bool Default = false);
 
 static unsafe class PopupMenu
 {
@@ -122,6 +122,7 @@ static unsafe class PopupMenu
                 var flags = e.Text is null ? MENU_ITEM_FLAGS.MF_SEPARATOR
                     : (e.Invoke is null ? MENU_ITEM_FLAGS.MF_GRAYED : 0) | (e.Checked ? MENU_ITEM_FLAGS.MF_CHECKED : 0);
                 fixed (char* text = e.Text?.Replace("&", "&&")) PInvoke.AppendMenu(menu, flags, (nuint)(i + 1), text);
+                if (e.Default) PInvoke.SetMenuDefaultItem(menu, (uint)(i + 1), 0);
             }
             Point p;
             PInvoke.GetCursorPos(&p);

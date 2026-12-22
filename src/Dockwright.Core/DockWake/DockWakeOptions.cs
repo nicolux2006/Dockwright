@@ -8,6 +8,7 @@ public sealed record DockWakeOptions
     public bool RestartOnDock { get; set; } = true;
     public bool RestartOnUndock { get; set; } = true;
     public bool ReopenFolders { get; set; } = true;
+    public bool StayAwake { get; set; } = true;
     public bool KeepDisplayOn { get; set; }
     public bool StayAwakeLidClosed { get; set; } = true;
     public bool GraceEnabled { get; set; } = true;

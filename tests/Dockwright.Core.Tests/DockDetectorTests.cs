@@ -130,4 +130,22 @@ public class DockBookTests
 
     [Fact]
     public void Docks_of_older_files_count_as_learned() => Assert.Equal(DockOrigin.Learned, new DockProfile().Origin);
+
+    [Fact]
+    public void Undecided_finding_becomes_a_dock_once_more_devices_make_it_certain()
+    {
+        // Drivers load one after the other: at first only hub and network are there.
+        var early = DeviceTrees.UsbCDock.Where(d => !d.InstanceId.Contains("A396")).Select(d => d.Class == "Net" ? d with { BusName = "LAN" } : d).ToArray();
+        DockBook.Add(_docks, New(early)!);
+        Assert.Equal(DockOrigin.Undecided, Assert.Single(_docks).Origin);
+        DockBook.Add(_docks, New(DeviceTrees.UsbCDock)!);
+        Assert.Equal(DockOrigin.Automatic, Assert.Single(_docks).Origin);
+    }
+
+    [Fact]
+    public void Removable_wlan_card_does_not_turn_an_adapter_into_a_dock()
+    {
+        DeviceInfo wlan = new(@"PCI\VEN_14C3&DEV_7922\4&1", "Net", "Wi-Fi", null, @"PCI\VEN_8086&DEV_7E3F\3&1", true);
+        Assert.Equal(DockConfidence.Uncertain, DockDetector.Analyze([.. DeviceTrees.UsbCAdapterWithNetwork, wlan])[0].Confidence);
+    }
 }

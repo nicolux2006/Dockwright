@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/Dockwright.Agent/Dockwright.Agent.csproj" />
   <Project Path="src/Dockwright.Core/Dockwright.Core.csproj" />
+  <Project Path="src/Dockwright.Settings/Dockwright.Settings.csproj" />
   <Project Path="tests/Dockwright.Core.Tests/Dockwright.Core.Tests.csproj" />
 </Solution>
