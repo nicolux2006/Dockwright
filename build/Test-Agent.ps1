@@ -13,7 +13,6 @@ New-Item -ItemType Directory $data | Out-Null
 $bin = New-Item -ItemType Directory "$data-bin"
 Copy-Item $Exe $bin
 $Exe = Join-Path $bin (Split-Path $Exe -Leaf)
-| Out-Null
 $env:DOCKWRIGHT_DATA = $data
 $script:failed = 0
 
