@@ -17,7 +17,7 @@ sealed class LearnDialog
     LearnPhase _phase = LearnPhase.None;
     bool _finished;
 
-    LearnDialog(XamlRoot root) => _dialog = new() { XamlRoot = root, Title = S.LearnTitle, CloseButtonText = S.Cancel, DefaultButton = ContentDialogButton.Primary };
+    LearnDialog(XamlRoot root) => _dialog = new() { XamlRoot = root, RequestedTheme = ((FrameworkElement)root.Content).ActualTheme, Title = S.LearnTitle, CloseButtonText = S.Cancel, DefaultButton = ContentDialogButton.Primary };
 
     public static async void Open(XamlRoot root)
     {

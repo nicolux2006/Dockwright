@@ -14,7 +14,7 @@ namespace Dockwright.Agent.Modules.DockWake;
 sealed unsafe class PowerKeeper : IDisposable
 {
     readonly HANDLE _request;
-    bool _system, _display;
+    bool _awake;
 
     public PowerKeeper()
     {
@@ -27,33 +27,26 @@ sealed unsafe class PowerKeeper : IDisposable
         if ((nint)_request.Value is 0 or -1) throw new InvalidOperationException("PowerCreateRequest failed");
     }
 
-    public void Set(bool system, bool display)
+    public void Set(bool awake)
     {
-        Toggle(POWER_REQUEST_TYPE.PowerRequestSystemRequired, ref _system, system);
-        Toggle(POWER_REQUEST_TYPE.PowerRequestDisplayRequired, ref _display, display);
-    }
-
-    void Toggle(POWER_REQUEST_TYPE type, ref bool current, bool wanted)
-    {
-        if (current == wanted) return;
-        current = wanted;
-        bool ok = wanted ? PInvoke.PowerSetRequest(_request, type) : PInvoke.PowerClearRequest(_request, type);
-        if (!ok) Log.Write($"power request {type} -> {wanted} failed");
+        if (_awake == awake) return;
+        _awake = awake;
+        const POWER_REQUEST_TYPE type = POWER_REQUEST_TYPE.PowerRequestSystemRequired;
+        bool ok = awake ? PInvoke.PowerSetRequest(_request, type) : PInvoke.PowerClearRequest(_request, type);
+        if (!ok) Log.Write($"power request -> {awake} failed");
     }
 
     public void Dispose()
     {
-        Set(false, false);
+        Set(false);
         PInvoke.CloseHandle(_request);
     }
 }
 
-/// <summary>The lid setting of the Windows power plans. Works without administrator rights.</summary>
-sealed unsafe class WindowsLidPolicy : ILidPolicy
+/// <summary>Values of the Windows power plans. Works without administrator rights.</summary>
+static unsafe class PowerPlans
 {
-    static readonly string[] PolicyKeys = [$@"SOFTWARE\Policies\Microsoft\Power\PowerSettings\{PInvoke.GUID_LIDCLOSE_ACTION:D}"];
-
-    public Guid ActiveScheme
+    public static Guid Active
     {
         get
         {
@@ -65,40 +58,92 @@ sealed unsafe class WindowsLidPolicy : ILidPolicy
         }
     }
 
-    public bool IsManagedByPolicy => PolicyKeys.Any(k =>
+    public static bool IsManaged(Guid setting)
     {
-        using var key = Registry.LocalMachine.OpenSubKey(k);
+        using var key = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Policies\Microsoft\Power\PowerSettings\{setting:D}");
         return key is { ValueCount: > 0 };
-    });
+    }
 
-    public bool SchemeExists(Guid scheme)
+    public static bool Exists(Guid scheme)
     {
         uint size = 0;
         return PInvoke.PowerReadFriendlyName(HKEY.Null, &scheme, null, null, null, &size) is WIN32_ERROR.ERROR_SUCCESS or WIN32_ERROR.ERROR_MORE_DATA;
     }
 
-    public LidAction Read(Guid scheme, bool battery)
+    public static uint Read(Guid scheme, Guid group, Guid setting, bool battery)
     {
-        Guid group = PInvoke.GUID_SYSTEM_BUTTON_SUBGROUP, setting = PInvoke.GUID_LIDCLOSE_ACTION;
         uint value;
         if (battery) Check((WIN32_ERROR)PInvoke.PowerReadDCValueIndex(HKEY.Null, &scheme, &group, &setting, &value), "read DC");
         else Check(PInvoke.PowerReadACValueIndex(HKEY.Null, &scheme, &group, &setting, &value), "read AC");
-        return (LidAction)value;
+        return value;
     }
 
-    public void Write(Guid scheme, bool battery, LidAction action)
+    public static void Write(Guid scheme, Guid group, Guid setting, bool battery, uint value)
     {
-        Guid group = PInvoke.GUID_SYSTEM_BUTTON_SUBGROUP, setting = PInvoke.GUID_LIDCLOSE_ACTION;
-        if (battery) Check((WIN32_ERROR)PInvoke.PowerWriteDCValueIndex(HKEY.Null, &scheme, &group, &setting, (uint)action), "write DC");
-        else Check(PInvoke.PowerWriteACValueIndex(HKEY.Null, &scheme, &group, &setting, (uint)action), "write AC");
+        if (battery) Check((WIN32_ERROR)PInvoke.PowerWriteDCValueIndex(HKEY.Null, &scheme, &group, &setting, value), "write DC");
+        else Check(PInvoke.PowerWriteACValueIndex(HKEY.Null, &scheme, &group, &setting, value), "write AC");
         // Only takes effect once the plan is activated again.
-        if (ActiveScheme == scheme) Check(PInvoke.PowerSetActiveScheme(HKEY.Null, &scheme), "PowerSetActiveScheme");
-        Log.Write($"lid action {(battery ? "battery" : "mains")} := {action} in plan {scheme}");
+        if (Active == scheme) Check(PInvoke.PowerSetActiveScheme(HKEY.Null, &scheme), "PowerSetActiveScheme");
     }
 
     static void Check(WIN32_ERROR error, string what)
     {
         if (error != WIN32_ERROR.ERROR_SUCCESS) throw new InvalidOperationException($"{what}: {error}");
+    }
+}
+
+sealed class WindowsLidPolicy : ILidPolicy
+{
+    static readonly Guid Group = PInvoke.GUID_SYSTEM_BUTTON_SUBGROUP, Setting = PInvoke.GUID_LIDCLOSE_ACTION;
+
+    public Guid ActiveScheme => PowerPlans.Active;
+    public bool IsManagedByPolicy => PowerPlans.IsManaged(Setting);
+    public bool SchemeExists(Guid scheme) => PowerPlans.Exists(scheme);
+    public LidAction Read(Guid scheme, bool battery) => (LidAction)PowerPlans.Read(scheme, Group, Setting, battery);
+
+    public void Write(Guid scheme, bool battery, LidAction action)
+    {
+        PowerPlans.Write(scheme, Group, Setting, battery, (uint)action);
+        Log.Write($"lid action {(battery ? "battery" : "mains")} := {action} in plan {scheme}");
+    }
+}
+
+sealed class WindowsTimeoutPolicy : ITimeoutPolicy
+{
+    // "Console lock display off timeout"; hidden in the Windows settings and missing in the SDK headers.
+    static readonly Guid LockedDisplay = new("8EC4B3A5-6868-48c2-BE75-4F3044BE88A7");
+
+    static (Guid Group, Guid Setting) Id(PowerTimeout t) => t switch
+    {
+        PowerTimeout.Display => (PInvoke.GUID_VIDEO_SUBGROUP, PInvoke.GUID_VIDEO_POWERDOWN_TIMEOUT),
+        PowerTimeout.LockedDisplay => (PInvoke.GUID_VIDEO_SUBGROUP, LockedDisplay),
+        _ => (PInvoke.GUID_SLEEP_SUBGROUP, PInvoke.GUID_STANDBY_TIMEOUT),
+    };
+
+    public Guid ActiveScheme => PowerPlans.Active;
+    public bool SchemeExists(Guid scheme) => PowerPlans.Exists(scheme);
+    public bool IsManaged(PowerTimeout setting) => PowerPlans.IsManaged(Id(setting).Setting);
+    public uint Read(Guid scheme, PowerTimeout setting, bool battery) => PowerPlans.Read(scheme, Id(setting).Group, Id(setting).Setting, battery);
+
+    public void Write(Guid scheme, PowerTimeout setting, bool battery, uint seconds)
+    {
+        PowerPlans.Write(scheme, Id(setting).Group, Id(setting).Setting, battery, seconds);
+        Log.Write($"timeout {setting} {(battery ? "battery" : "mains")} := {seconds} s in plan {scheme}");
+    }
+}
+
+/// <summary>Logs timeout changes instead of making them.</summary>
+sealed class DryTimeoutPolicy(ITimeoutPolicy real) : ITimeoutPolicy
+{
+    readonly Dictionary<(Guid, PowerTimeout, bool), uint> _written = [];
+    public Guid ActiveScheme => real.ActiveScheme;
+    public bool SchemeExists(Guid scheme) => real.SchemeExists(scheme);
+    public bool IsManaged(PowerTimeout setting) => real.IsManaged(setting);
+    public uint Read(Guid scheme, PowerTimeout setting, bool battery) => _written.TryGetValue((scheme, setting, battery), out var s) ? s : real.Read(scheme, setting, battery);
+    public void Write(Guid scheme, PowerTimeout setting, bool battery, uint seconds)
+    {
+        _written[(scheme, setting, battery)] = seconds;
+        Log.Write($"dry run: timeout {setting} {(battery ? "battery" : "mains")} := {seconds} s");
     }
 }
 
@@ -156,10 +201,12 @@ sealed unsafe class PowerEvents : IDisposable
     static readonly Guid[] Settings =
     [
         PInvoke.GUID_LIDSWITCH_STATE_CHANGE, PInvoke.GUID_ACDC_POWER_SOURCE, PInvoke.GUID_BATTERY_PERCENTAGE_REMAINING,
-        PInvoke.GUID_ACTIVE_POWERSCHEME, PInvoke.GUID_LIDCLOSE_ACTION,
+        PInvoke.GUID_ACTIVE_POWERSCHEME, PInvoke.GUID_LIDCLOSE_ACTION, PInvoke.GUID_VIDEO_POWERDOWN_TIMEOUT, PInvoke.GUID_STANDBY_TIMEOUT,
     ];
     readonly List<HPOWERNOTIFY> _registrations = [];
+    const uint ThisSession = 0;
     readonly HPOWERNOTIFY _suspend;
+    readonly HWND _window;
 
     public PowerEvents(HWND window)
     {
@@ -169,6 +216,8 @@ sealed unsafe class PowerEvents : IDisposable
             _registrations.Add(PInvoke.RegisterPowerSettingNotification((HANDLE)(nint)window.Value, &id, 0));
         }
         _suspend = PInvoke.RegisterSuspendResumeNotification((HANDLE)(nint)window.Value, 0);
+        _window = window;
+        PInvoke.WTSRegisterSessionNotification(window, ThisSession);
     }
 
     public static (bool OnBattery, int? Percent) Read()
@@ -182,5 +231,6 @@ sealed unsafe class PowerEvents : IDisposable
     {
         foreach (var r in _registrations) if (!r.IsNull) PInvoke.UnregisterPowerSettingNotification(r);
         if (!_suspend.IsNull) PInvoke.UnregisterSuspendResumeNotification(_suspend);
+        PInvoke.WTSUnRegisterSessionNotification(_window);
     }
 }

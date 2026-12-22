@@ -28,7 +28,8 @@ public sealed class DockWakeMachine
     LidWait _lidWait;
     bool _holdScope;
     bool _restartDeferred;
-    KeepAwake _awake = new(false, false);
+    KeepAwake _awake = new(false);
+    SetDockRules _rules = SetDockRules.None;
     LidScope _scope = LidScope.None;
 
     public bool Docked { get; private set; }
@@ -304,9 +305,13 @@ public sealed class DockWakeMachine
     void ApplyAwake()
     {
         var active = _running && !_paused;
-        var wanted = new KeepAwake(active && ((Docked && _options.StayAwake) || _lidWait != LidWait.None), active && Docked && _options is { StayAwake: true, KeepDisplayOn: true });
-        if (wanted == _awake) return;
-        Emit(_awake = wanted);
+        var atDock = active && Docked;
+        var wanted = new KeepAwake((atDock && _options.NeverSleepsAtDock) || (active && _lidWait != LidWait.None));
+        if (wanted != _awake) Emit(_awake = wanted);
+
+        // "Never sleep" is the power request above, which Windows drops by itself if this program dies.
+        var rules = atDock ? new SetDockRules(_options.DockDisplayMinutes, _options.NeverSleepsAtDock ? null : _options.DockSleepMinutes, _options.DockLockMinutes) : SetDockRules.None;
+        if (rules != _rules) Emit(_rules = rules);
     }
 
     void ApplyScope()

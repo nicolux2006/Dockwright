@@ -14,10 +14,11 @@ public sealed partial class GeneralPage : UserControl, IStateView
     public void Apply(PipeState s)
     {
         _applying = true;
-        _general = new(s.Settings.Language, s.Settings.Notifications, s.Settings.AutoUpdate);
+        _general = new(s.Settings.Language, s.Settings.Theme, s.Settings.Notifications, s.Settings.AutoUpdate);
         Autostart.IsOn = _autostart = s.Autostart;
         Notifications.IsOn = _general.Notifications;
         AutoUpdate.IsOn = _general.AutoUpdate;
+        ThemeBox.SelectedIndex = _general.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
         LanguageBox.SelectedIndex = _general.Language switch { "de" => 1, "en" => 2, _ => 0 };
         _applying = false;
     }
@@ -28,12 +29,14 @@ public sealed partial class GeneralPage : UserControl, IStateView
     }
 
     void OnChanged(object sender, RoutedEventArgs e) => Save();
-    void OnLanguage(object sender, SelectionChangedEventArgs e) => Save();
+    void OnChoice(object sender, SelectionChangedEventArgs e) => Save();
+
+    static string? Choice(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string;
 
     void Save()
     {
         if (_applying || _general is null) return;
-        var g = new GeneralSettings((LanguageBox.SelectedItem as ComboBoxItem)?.Tag as string, Notifications.IsOn, AutoUpdate.IsOn);
+        var g = new GeneralSettings(Choice(LanguageBox), Choice(ThemeBox), Notifications.IsOn, AutoUpdate.IsOn);
         if (g != _general) AgentLink.Send(PipeCommand.SetGeneral, general: _general = g);
     }
 }

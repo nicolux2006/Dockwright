@@ -18,7 +18,7 @@ public class MachineTests
     public void Start_docked_keeps_awake_without_restarting_explorer()
     {
         var e = Start(docked: true);
-        Assert.Contains(new KeepAwake(true, false), e);
+        Assert.Contains(new KeepAwake(true), e);
         Assert.Contains(new SetLidOverride(LidScope.AcAndDc), e);
         Assert.DoesNotContain(e, x => x is RestartExplorer);
     }
@@ -42,7 +42,7 @@ public class MachineTests
         Start();
         Assert.Equal([new StartTimer(TimerId.Debounce, TimeSpan.FromSeconds(2))], Do(new DockObserved(true)));
         Assert.Empty(Do(new DockObserved(true)));
-        Assert.Equal([new RestartExplorer(), new KeepAwake(true, false), new SetLidOverride(LidScope.AcAndDc)], Fire(TimerId.Debounce));
+        Assert.Equal([new RestartExplorer(), new KeepAwake(true), new SetLidOverride(LidScope.AcAndDc)], Fire(TimerId.Debounce));
         Assert.Empty(Fire(TimerId.Debounce));
     }
 
@@ -60,7 +60,7 @@ public class MachineTests
     {
         Start(docked: true);
         Do(new DockObserved(false));
-        Assert.Equal([new KeepAwake(false, false), new RestartExplorer(), new SetLidOverride(LidScope.Dc)], Fire(TimerId.Debounce));
+        Assert.Equal([new KeepAwake(false), new RestartExplorer(), new SetLidOverride(LidScope.Dc)], Fire(TimerId.Debounce));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class MachineTests
         Do(new Resumed());
         Do(new DockObserved(false));
         Assert.Equal([new StartTimer(TimerId.Debounce, TimeSpan.FromSeconds(2))], Fire(TimerId.ResumeSettle));
-        Assert.Contains(new KeepAwake(false, false), Fire(TimerId.Debounce));
+        Assert.Contains(new KeepAwake(false), Fire(TimerId.Debounce));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class MachineTests
         Fire(TimerId.Lid);
         Do(new Suspending());
         Do(new Resumed());
-        Assert.Equal([new KeepAwake(true, false), new StartTimer(TimerId.Lid, TimeSpan.FromSeconds(10))], Fire(TimerId.ResumeSettle));
+        Assert.Equal([new KeepAwake(true), new StartTimer(TimerId.Lid, TimeSpan.FromSeconds(10))], Fire(TimerId.ResumeSettle));
         Assert.Contains(new PerformOriginalLidAction(true), Fire(TimerId.Lid));
     }
 
@@ -116,7 +116,7 @@ public class MachineTests
         Assert.Contains(new CancelTimer(TimerId.Debounce), Do(new Suspending()));
         Do(new Resumed());
         Fire(TimerId.ResumeSettle);
-        Assert.Contains(new KeepAwake(true, false), Fire(TimerId.Debounce));
+        Assert.Contains(new KeepAwake(true), Fire(TimerId.Debounce));
     }
 
     // --- lid table
@@ -133,8 +133,8 @@ public class MachineTests
     public void Lid_closed_on_battery_locks_and_starts_grace_then_acts()
     {
         Start();
-        Assert.Equal([new LockSession(), new KeepAwake(true, false), new StartTimer(TimerId.Lid, TimeSpan.FromMinutes(3))], Do(new LidChanged(true)));
-        Assert.Equal([new KeepAwake(false, false), new PerformOriginalLidAction(true)], Fire(TimerId.Lid));
+        Assert.Equal([new LockSession(), new KeepAwake(true), new StartTimer(TimerId.Lid, TimeSpan.FromMinutes(3))], Do(new LidChanged(true)));
+        Assert.Equal([new KeepAwake(false), new PerformOriginalLidAction(true)], Fire(TimerId.Lid));
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class MachineTests
         var e = Fire(TimerId.Debounce);
         Assert.Contains(new StartTimer(TimerId.Lid, TimeSpan.FromSeconds(10)), e);
         Assert.DoesNotContain(e, x => x is SetLidOverride);
-        Assert.Equal([new KeepAwake(false, false), new PerformOriginalLidAction(false), new SetLidOverride(LidScope.Dc)], Fire(TimerId.Lid));
+        Assert.Equal([new KeepAwake(false), new PerformOriginalLidAction(false), new SetLidOverride(LidScope.Dc)], Fire(TimerId.Lid));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class MachineTests
     {
         Start();
         Do(new LidChanged(true));
-        Assert.Equal([new CancelTimer(TimerId.Lid), new KeepAwake(false, false)], Do(new LidChanged(false)));
+        Assert.Equal([new CancelTimer(TimerId.Lid), new KeepAwake(false)], Do(new LidChanged(false)));
         Assert.Empty(Fire(TimerId.Lid));
     }
 
@@ -171,7 +171,7 @@ public class MachineTests
         Do(new LidChanged(true));
         Assert.Contains(new CancelTimer(TimerId.Lid), Do(new DockObserved(true)));
         var e = Fire(TimerId.Debounce);
-        Assert.DoesNotContain(new KeepAwake(false, false), e);
+        Assert.DoesNotContain(new KeepAwake(false), e);
         Assert.Contains(new SetLidOverride(LidScope.AcAndDc), e);
         Assert.DoesNotContain(e, x => x is PerformOriginalLidAction);
     }
@@ -191,7 +191,7 @@ public class MachineTests
         Start();
         Do(new LidChanged(true));
         Assert.Empty(Do(new PowerChanged(false, 80)));
-        Assert.Equal([new KeepAwake(false, false), new PerformOriginalLidAction(false)], Fire(TimerId.Lid));
+        Assert.Equal([new KeepAwake(false), new PerformOriginalLidAction(false)], Fire(TimerId.Lid));
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public class MachineTests
     {
         Start(battery: 15);
         Do(new LidChanged(true));
-        Assert.Equal([new CancelTimer(TimerId.Lid), new KeepAwake(false, false), new PerformOriginalLidAction(true)], Do(new PowerChanged(true, 14)));
+        Assert.Equal([new CancelTimer(TimerId.Lid), new KeepAwake(false), new PerformOriginalLidAction(true)], Do(new PowerChanged(true, 14)));
     }
 
     [Fact]
@@ -263,12 +263,12 @@ public class MachineTests
     public void Pause_releases_everything_and_resume_adopts_state_silently()
     {
         Start(docked: true);
-        Assert.Equal([new KeepAwake(false, false), new SetLidOverride(LidScope.None), new StartTimer(TimerId.Pause, TimeSpan.FromHours(1))], Do(new Pause(TimeSpan.FromHours(1))));
+        Assert.Equal([new KeepAwake(false), new SetLidOverride(LidScope.None), new StartTimer(TimerId.Pause, TimeSpan.FromHours(1))], Do(new Pause(TimeSpan.FromHours(1))));
         Do(new DockObserved(false));
         Assert.Empty(Fire(TimerId.Debounce));
         Do(new DockObserved(true));
         var e = Fire(TimerId.Pause);
-        Assert.Contains(new KeepAwake(true, false), e);
+        Assert.Contains(new KeepAwake(true), e);
         Assert.DoesNotContain(new RestartExplorer(), e);
     }
 
@@ -284,8 +284,8 @@ public class MachineTests
     public void Settings_change_applies_live()
     {
         Start(docked: true);
-        Assert.Equal([new KeepAwake(true, true), new SetLidOverride(LidScope.None)],
-            Do(new OptionsChanged(Defaults with { KeepDisplayOn = true, StayAwakeLidClosed = false })));
+        Assert.Equal([new SetDockRules(0, null, 0), new SetLidOverride(LidScope.None)],
+            Do(new OptionsChanged(Defaults with { DockDisplayMinutes = 0, StayAwakeLidClosed = false })));
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public class MachineTests
     {
         Start();
         Do(new LidChanged(true));
-        Assert.Equal([new CancelTimer(TimerId.Lid), new KeepAwake(false, false), new SetLidOverride(LidScope.None), new PerformOriginalLidAction(true)], Do(new Stopping(false)));
+        Assert.Equal([new CancelTimer(TimerId.Lid), new KeepAwake(false), new SetLidOverride(LidScope.None), new PerformOriginalLidAction(true)], Do(new Stopping(false)));
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public class MachineTests
     public void Confirming_the_attached_dock_applies_it_without_explorer_restart()
     {
         Start();
-        Assert.Equal([new KeepAwake(true, false), new SetLidOverride(LidScope.AcAndDc)], Do(new DockListChanged(true)));
+        Assert.Equal([new KeepAwake(true), new SetLidOverride(LidScope.AcAndDc)], Do(new DockListChanged(true)));
         Assert.True(_m.Docked);
     }
 
@@ -334,7 +334,7 @@ public class MachineTests
     public void Rejecting_the_attached_dock_releases_it_without_explorer_restart()
     {
         Start(docked: true);
-        Assert.Equal([new KeepAwake(false, false), new SetLidOverride(LidScope.Dc)], Do(new DockListChanged(false)));
+        Assert.Equal([new KeepAwake(false), new SetLidOverride(LidScope.Dc)], Do(new DockListChanged(false)));
     }
 
     [Fact]
@@ -361,7 +361,7 @@ public class MachineTests
         Start();
         Do(new Pause(null));
         Assert.Empty(Do(new DockListChanged(true)));
-        Assert.Contains(new KeepAwake(true, false), Do(new Unpause()));
+        Assert.Contains(new KeepAwake(true), Do(new Unpause()));
     }
 
     [Fact]
@@ -373,11 +373,35 @@ public class MachineTests
         Assert.All(events, e => Assert.Empty(machine.Handle(e)));
     }
 
+    // --- display, sleep and lock at the dock
     [Fact]
-    public void Staying_awake_can_be_turned_off_separately()
+    public void Sleep_after_a_time_replaces_the_power_request()
+        => Assert.Equal([new SetDockRules(null, 30, 0), new SetLidOverride(LidScope.AcAndDc)], Start(docked: true, options: Defaults with { DockSleepMinutes = 30 }));
+
+    [Fact]
+    public void Windows_settings_can_stay_in_charge()
+        => Assert.Equal([new SetLidOverride(LidScope.AcAndDc)], Start(docked: true, options: Defaults with { DockSleepMinutes = null }));
+
+    [Fact]
+    public void Display_that_stays_on_keeps_the_laptop_awake_too()
+        => Assert.Equal([new KeepAwake(true), new SetDockRules(0, null, 15), new SetLidOverride(LidScope.AcAndDc)],
+            Start(docked: true, options: Defaults with { DockDisplayMinutes = 0, DockSleepMinutes = 30, DockLockMinutes = 15 }));
+
+    [Fact]
+    public void Dock_rules_end_when_undocking_pausing_and_stopping()
     {
-        Start(docked: true);
-        Assert.Equal([new KeepAwake(false, false)], Do(new OptionsChanged(new() { StayAwake = false, KeepDisplayOn = true })));
-        Assert.Equal([new KeepAwake(true, false)], Do(new OptionsChanged(new())));
+        var options = Defaults with { DockDisplayMinutes = 0, DockLockMinutes = 5 };
+        Start(docked: true, options: options);
+        Assert.Contains(SetDockRules.None, Do(new Pause(null)));
+        Assert.Contains(new SetDockRules(0, null, 5), Do(new Unpause()));
+        Do(new DockObserved(false));
+        Assert.Contains(SetDockRules.None, Fire(TimerId.Debounce));
+        Do(new DockObserved(true));
+        Assert.Contains(new SetDockRules(0, null, 5), Fire(TimerId.Debounce));
+        Assert.Contains(SetDockRules.None, Do(new Stopping(false)));
     }
+
+    [Fact]
+    public void Dock_rules_do_not_apply_without_a_dock()
+        => Assert.DoesNotContain(Start(options: Defaults with { DockDisplayMinutes = 0, DockLockMinutes = 5 }), e => e is SetDockRules);
 }

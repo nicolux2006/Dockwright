@@ -11,7 +11,7 @@ namespace Dockwright.Agent;
 /// <summary>Tray icon, menu, settings window connection, updates and module lifetime.</summary>
 sealed unsafe class AgentApp : IAgentServices
 {
-    public const string WindowName = "Dockwright";
+    public static readonly string WindowName = "Dockwright" + InstanceName.Suffix;
     /// <summary>Sent by a second instance.</summary>
     public static readonly uint OpenSettingsMessage = PInvoke.RegisterWindowMessage("DockwrightOpenSettings");
 
@@ -42,6 +42,7 @@ sealed unsafe class AgentApp : IAgentServices
         DryRun = dryRun;
         Settings = _store.Load();
         Strings.SetLanguage(Settings.Language);
+        MenuTheme.Apply(Settings.Theme);
         _window = new MessageWindow(WindowName, OnMessage);
         _tray = new TrayIcon(_window.Handle, TrayMessage);
         _dockWake = new DockWakeModule(this);
@@ -54,7 +55,7 @@ sealed unsafe class AgentApp : IAgentServices
     {
         if (Settings.SetupDone && Updater.PendingVersion() is { } version)
         {
-            if (!DryRun && Settings.AutoUpdate && Updater.Install(version, automatic: true)) return;
+            if (!DryRun && Settings.AutoUpdate && !Updater.ForAllUsers && Updater.Install(version, automatic: true)) return;
             (_update, _updateVersion) = (Updater.IsInstalled ? UpdatePhase.Ready : UpdatePhase.Available, version);
         }
         ShowStatus();
@@ -89,6 +90,7 @@ sealed unsafe class AgentApp : IAgentServices
                 ScheduleUpdateCheck(UpdateInterval);
                 return 0;
             case PInvoke.WM_SETTINGCHANGE:
+                MenuTheme.Apply(Settings.Theme);
                 ShowStatus();
                 return null;
             // Asks the agent to exit, for example from an installer.
@@ -201,6 +203,7 @@ sealed unsafe class AgentApp : IAgentServices
             Paused = _dockWake.Paused,
             OnBattery = PowerEvents.Read().OnBattery,
             PolicyManaged = _dockWake.PolicyManaged,
+            TimeoutsManaged = _dockWake.TimeoutsManaged,
             Status = _host.Running.Contains(_dockWake) ? _dockWake.Status : Strings.ModuleOff,
             DockId = tracker?.Current?.Id,
             FoundName = tracker?.Finding?.Name,
@@ -214,6 +217,7 @@ sealed unsafe class AgentApp : IAgentServices
             Activate = _activate,
             DryRun = DryRun,
             Portable = !Updater.IsInstalled,
+            ForAllUsers = Updater.ForAllUsers,
         });
     }
 
@@ -236,6 +240,8 @@ sealed unsafe class AgentApp : IAgentServices
                 break;
             case PipeCommand.SetGeneral when r.General is { } g:
                 Settings.Language = g.Language is "de" or "en" ? g.Language : null;
+                Settings.Theme = g.Theme is "light" or "dark" ? g.Theme : null;
+                MenuTheme.Apply(Settings.Theme);
                 (Settings.Notifications, Settings.AutoUpdate) = (g.Notifications, g.AutoUpdate);
                 Strings.SetLanguage(Settings.Language);
                 SaveSettings();
@@ -320,7 +326,8 @@ sealed unsafe class AgentApp : IAgentServices
                 Log.Write($"update check: {_update} {_updateVersion}");
                 if (_updateVersion is { } version && version != known)
                 {
-                    if (_update == UpdatePhase.Ready) Notify("Dockwright", Strings.UpdateReady(version));
+                    if (_update == UpdatePhase.Ready && Updater.ForAllUsers) Notify("Dockwright", Strings.UpdateReadyForAll(version), InstallUpdate);
+                    else if (_update == UpdatePhase.Ready) Notify("Dockwright", Strings.UpdateReady(version));
                     else Notify("Dockwright", Strings.UpdateAvailable(version), () => Process.Start(new ProcessStartInfo(Updater.ReleasePage) { UseShellExecute = true })?.Dispose());
                 }
                 ShowStatus();

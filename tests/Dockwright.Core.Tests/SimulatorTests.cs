@@ -10,10 +10,10 @@ public class SimulatorTests
         var log = new List<string>();
         Assert.True(DockWakeSimulator.Run("dock", new(), log.Add));
         Assert.Equal("00:02.0 RestartExplorer { }", log.First(l => l.Contains("RestartExplorer")));
-        Assert.Contains("00:02.0 KeepAwake { System = True, Display = False }", log);
+        Assert.Contains("00:02.0 KeepAwake { System = True }", log);
         log.Clear();
         Assert.True(DockWakeSimulator.Run("undock", new(), log.Add));
-        Assert.Contains("00:02.0 KeepAwake { System = False, Display = False }", log);
+        Assert.Contains("00:02.0 KeepAwake { System = False }", log);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Dockwright.Core;
 using Microsoft.Win32;
 
 namespace Dockwright.Agent;
@@ -7,7 +8,7 @@ static class Autostart
 {
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    const string Value = "Dockwright";
+    static readonly string Value = "Dockwright" + InstanceName.Suffix;
 
     static string Command => $"\"{Environment.ProcessPath}\"";
 

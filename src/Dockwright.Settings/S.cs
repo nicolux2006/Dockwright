@@ -48,8 +48,18 @@ public static class S
     public static string RestartOnUndock => T("Restart when undocking", "Beim Abstecken neu starten");
     public static string ReopenFolders => T("Reopen folders afterwards", "Ordner danach wieder öffnen");
     public static string ReopenFoldersHint => T("Tabs are opened as separate windows.", "Tabs werden als einzelne Fenster geöffnet.");
-    public static string Awake => T("Staying awake while docked", "Wach bleiben am Dock");
-    public static string KeepDisplayOn => T("Keep the screen on too", "Auch den Bildschirm anlassen");
+    public static string Awake => T("When not used at the dock", "Bei Nichtbenutzung am Dock");
+    public static string DisplayOff => T("Turn the screen off", "Bildschirm ausschalten");
+    public static string SleepAfter => T("Go to sleep", "In den Energiesparmodus wechseln");
+    public static string SleepAfterHint => T("While the screen never turns off, the laptop does not go to sleep either.", "Wenn der Bildschirm nie ausgeht, geht auch das Notebook nicht in den Energiesparmodus.");
+    public static string LockAfter => T("Lock", "Sperren");
+    public static string LockAfterHint => T("Only while nobody uses it. A playing video or a call counts as use.", "Nur wenn niemand das Notebook benutzt. Ein laufendes Video oder ein Anruf zählt als Benutzung.");
+    public static string Never => T("Never", "Nie");
+    public static string After(int minutes) => minutes % 60 == 0
+        ? minutes == 60 ? T("After 1 hour", "Nach 1 Stunde") : T($"After {minutes / 60} hours", $"Nach {minutes / 60} Stunden")
+        : minutes == 1 ? T("After 1 minute", "Nach 1 Minute") : T($"After {minutes} minutes", $"Nach {minutes} Minuten");
+    public static string TimeoutPolicy => T("Your organization sets screen or sleep times. Dockwright leaves those unchanged.", "Deine Organisation gibt Zeiten für Bildschirm oder Energiesparmodus vor. Dockwright lässt diese unverändert.");
+    public static string Lid => T("Lid", "Deckel");
     public static string StayAwakeLidClosed => T("Keep running with the lid closed", "Zugeklappt weiterlaufen");
     public static string StayAwakeLidClosedHint => T("While docked, Dockwright sets the Windows lid action to “Do nothing” and restores it afterwards.",
         "Am Dock stellt Dockwright die Windows-Einstellung fürs Zuklappen auf „Nichts unternehmen“ und danach wieder zurück.");
@@ -107,6 +117,10 @@ public static class S
     public static string Notifications => T("Show notifications", "Benachrichtigungen anzeigen");
     public static string Language => T("Language", "Sprache");
     public static string LanguageWindows => T("Same as Windows", "Wie Windows");
+    public static string Theme => T("Appearance", "Design");
+    public static string ThemeHint => T("Settings window and menu", "Einstellungsfenster und Menü");
+    public static string ThemeLight => T("Light", "Hell");
+    public static string ThemeDark => T("Dark", "Dunkel");
     public static string AutoUpdate => T("Update automatically", "Automatisch aktualisieren");
     public static string AutoUpdateHint => T("Asks GitHub once a day for a new version. This is the only time Dockwright uses the internet.",
         "Fragt einmal am Tag bei GitHub nach einer neuen Version. Nur dafür nutzt Dockwright das Internet.");
@@ -123,6 +137,7 @@ public static class S
     public static string UpdateNone => T("Dockwright is up to date", "Dockwright ist aktuell");
     public static string UpdateAvailable(string? v) => T($"Version {v} is available", $"Version {v} ist verfügbar");
     public static string UpdateReady(string? v) => T($"Version {v} is ready and will be installed at the next start", $"Version {v} ist bereit und wird beim nächsten Start installiert");
+    public static string UpdateReadyForAll(string? v) => T($"Version {v} is ready. Installing needs administrator permission.", $"Version {v} ist bereit. Zum Installieren sind Administratorrechte nötig.");
     public static string UpdateFailed => T("The check did not work. Details are in the log.", "Die Prüfung hat nicht geklappt. Details stehen im Protokoll.");
     public static string ShowSetup => T("Show setup again", "Einrichtung erneut anzeigen");
     public static string Show => T("Show", "Anzeigen");
@@ -157,8 +172,7 @@ public static class S
     public static string SetupRestartUndock => T("Restart Explorer when unplugging", "Explorer beim Abstecken neu starten");
     public static string SetupRestartHint => T("Fixes a taskbar that ends up on the wrong screen. It disappears for a moment.", "Hilft, wenn die Taskleiste am falschen Bildschirm hängt. Sie verschwindet dafür kurz.");
 
-
-    public static string StayAwake => T("Stay awake at the dock", "Am Dock wach bleiben");
+    public static string StayAwake => T("Never sleep at the dock", "Am Dock nie in den Energiesparmodus");
     public static string StayAwakeHint => T("The laptop does not go to sleep while it is plugged into the dock.", "Das Notebook geht nicht in den Energiesparmodus, solange es am Dock hängt.");
     public static string SetupLidHint => T("You can close the laptop and keep working on your monitor.", "Du kannst das Notebook zuklappen und am Monitor weiterarbeiten.");
     public static string SetupLidNote => T("For this, Dockwright temporarily changes the Windows setting for closing the lid. It is restored when you exit Dockwright.",

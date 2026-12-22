@@ -35,7 +35,15 @@ public sealed record StartTimer(TimerId Timer, TimeSpan Delay) : DockWakeEffect;
 public sealed record CancelTimer(TimerId Timer) : DockWakeEffect;
 public sealed record RestartExplorer : DockWakeEffect;
 public sealed record WatchFileOperations : DockWakeEffect;
-public sealed record KeepAwake(bool System, bool Display) : DockWakeEffect;
+public sealed record KeepAwake(bool System) : DockWakeEffect;
+/// <summary>
+/// Rules while docked. Minutes until display off and sleep: null leaves the Windows setting alone, 0 is
+/// never. Minutes without input until locking: 0 is never.
+/// </summary>
+public sealed record SetDockRules(int? DisplayMinutes, int? SleepMinutes, int LockMinutes) : DockWakeEffect
+{
+    public static readonly SetDockRules None = new(null, null, 0);
+}
 public sealed record SetLidOverride(LidScope Scope) : DockWakeEffect;
 public sealed record PerformOriginalLidAction(bool OnBattery) : DockWakeEffect;
 public sealed record LockSession : DockWakeEffect;

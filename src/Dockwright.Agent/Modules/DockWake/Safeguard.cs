@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Win32;
+using Dockwright.Core;
 using Dockwright.Core.DockWake;
 using Dockwright.Core.Settings;
 using Windows.Win32;
@@ -8,41 +9,53 @@ using Windows.Win32.System.Threading;
 
 namespace Dockwright.Agent.Modules.DockWake;
 
-/// <summary>Backup file plus a RunOnce entry that undoes the change after a power loss.</summary>
-sealed class GuardedBackupStore : ILidBackupStore
+/// <summary>Backup files plus one RunOnce entry that undoes the changes after a power loss.</summary>
+static class Backups
 {
     const string RunOnceKey = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
-    const string RunOnceValue = "DockwrightRecover";
-    readonly LidBackupFile _file = new(Path.Combine(Log.Folder, "lid-backup.json"));
+    static readonly string RunOnceValue = "DockwrightRecover" + InstanceName.Suffix;
+    static readonly string LidPath = Path.Combine(Log.Folder, "lid-backup.json"), TimeoutPath = Path.Combine(Log.Folder, "timeout-backup.json");
 
-    public LidBackup? Load() => _file.Load();
+    public static LidBackupFile Lid { get; } = new(LidPath);
+    public static TimeoutBackupFile Timeouts { get; } = new(TimeoutPath);
 
-    public void Save(LidBackup backup)
+    public static void Changed()
     {
-        _file.Save(backup);
         using var key = Registry.CurrentUser.CreateSubKey(RunOnceKey);
-        key.SetValue(RunOnceValue, $"\"{Environment.ProcessPath}\" --recover");
-    }
-
-    public void Clear()
-    {
-        _file.Clear();
-        using var key = Registry.CurrentUser.OpenSubKey(RunOnceKey, writable: true);
-        key?.DeleteValue(RunOnceValue, throwOnMissingValue: false);
+        if (File.Exists(LidPath) || File.Exists(TimeoutPath)) key.SetValue(RunOnceValue, $"\"{Environment.ProcessPath}\" --recover");
+        else key.DeleteValue(RunOnceValue, throwOnMissingValue: false);
     }
 }
 
-/// <summary>Keeps the backup in memory for dry runs.</summary>
-sealed class MemoryBackupStore : ILidBackupStore
+sealed class GuardedLidStore : ILidBackupStore
 {
-    LidBackup? _backup;
-    public LidBackup? Load() => _backup;
-    public void Save(LidBackup backup) => _backup = backup;
-    public void Clear() => _backup = null;
+    public LidBackup? Load() => Backups.Lid.Load();
+    public void Save(LidBackup backup) { Backups.Lid.Save(backup); Backups.Changed(); }
+    public void Clear() { Backups.Lid.Clear(); Backups.Changed(); }
+}
+
+sealed class GuardedTimeoutStore : ITimeoutBackupStore
+{
+    public TimeoutBackup? Load() => Backups.Timeouts.Load();
+    public void Save(TimeoutBackup backup) { Backups.Timeouts.Save(backup); Backups.Changed(); }
+    public void Clear() { Backups.Timeouts.Clear(); Backups.Changed(); }
+}
+
+/// <summary>Keeps the backups in memory for dry runs.</summary>
+sealed class MemoryStore : ILidBackupStore, ITimeoutBackupStore
+{
+    LidBackup? _lid;
+    TimeoutBackup? _timeouts;
+    LidBackup? ILidBackupStore.Load() => _lid;
+    TimeoutBackup? ITimeoutBackupStore.Load() => _timeouts;
+    public void Save(LidBackup backup) => _lid = backup;
+    public void Save(TimeoutBackup backup) => _timeouts = backup;
+    void ILidBackupStore.Clear() => _lid = null;
+    void ITimeoutBackupStore.Clear() => _timeouts = null;
 }
 
 /// <summary>
-/// Second process that sleeps until the agent ends. After a crash it restores the lid values and,
+/// Second process that sleeps until the agent ends. After a crash it restores the power settings and,
 /// with the lid closed and no dock, performs the original action.
 /// </summary>
 static unsafe class Watchdog
@@ -62,7 +75,10 @@ static unsafe class Watchdog
     /// <summary>Does nothing after a clean exit, because the agent removes its backup.</summary>
     public static int Recover(bool performLidAction)
     {
-        var store = new GuardedBackupStore();
+        // First, so a problem with the lid cannot leave the timeouts changed.
+        try { if (new TimeoutOverrideManager(new WindowsTimeoutPolicy(), new GuardedTimeoutStore()).Recover()) Log.Write("agent ended unexpectedly, timeouts restored"); }
+        catch (Exception e) { Log.Write($"restoring the timeouts failed: {e.Message}"); }
+        var store = new GuardedLidStore();
         var backup = store.Load();
         var manager = new LidOverrideManager(new WindowsLidPolicy(), store);
         if (!manager.Recover()) return 0;

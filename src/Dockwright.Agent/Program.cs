@@ -1,3 +1,4 @@
+using Dockwright.Core;
 using Dockwright.Agent;
 using Dockwright.Agent.Modules.DockWake;
 using Dockwright.Core.DockWake;
@@ -15,13 +16,18 @@ switch (args)
     case ["--watchdog", var pid] when uint.TryParse(pid, out var agentPid): return Watchdog.Run(agentPid);
     case ["--update"]: return Updater.CheckAndDownload();
     case ["--quit"]: return RunningAgent.Quit();
+    case ["--quit", "--all-users"]: return RunningAgent.Quit(allUsers: true);
+    case ["--replace", var uninstaller]: return Updater.ReplaceUserInstall(uninstaller);
     case ["--uninstall"]:
         RunningAgent.Quit();
         Autostart.Set(false);
         return Watchdog.Recover(performLidAction: false);
 }
 
-using var single = new Mutex(false, @"Local\Dockwright");
+// Installed by a management tool: services have no taskbar.
+using (var self = System.Diagnostics.Process.GetCurrentProcess()) if (self.SessionId == 0) return 5;
+
+using var single = new Mutex(false, @"Local\Dockwright" + InstanceName.Suffix);
 var free = false;
 try { free = single.WaitOne(0); }
 catch (AbandonedMutexException) { free = true; }

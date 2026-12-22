@@ -1,11 +1,10 @@
 <#
 Integration test of the published agent. Uses --dry-run and its own data folder, so neither the
-Explorer nor the lid action nor the user's settings are touched. Needs no attached dock; pass
+Explorer nor the lid action nor the user's settings are touched. A copy in use may keep running. Needs no attached dock; pass
 -ExpectDock to require one.
 #>
 param([string]$Exe = "$PSScriptRoot/../artifacts/x64/Dockwright.exe", [string]$ExpectDock)
 $ErrorActionPreference = 'Stop'
-if (Get-Process Dockwright -ErrorAction Ignore) { throw 'Dockwright is running, please exit it first.' }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) "dockwright-test-$PID"
 New-Item -ItemType Directory $data | Out-Null
@@ -18,10 +17,10 @@ $script:failed = 0
 
 function Assert($ok, $what) { if ($ok) { "  ok    $what" } else { "  FAIL  $what"; $script:failed++ } }
 function Get-Log { Get-Content (Join-Path $data 'dockwright.log') }
-function Get-Lid { (powercfg /qh SCHEME_CURRENT SUB_BUTTONS LIDACTION | Select-String '0x0000') -join '' }
+function Get-Lid { ('SUB_BUTTONS LIDACTION', 'SUB_VIDEO VIDEOIDLE', 'SUB_VIDEO VIDEOCONLOCK', 'SUB_SLEEP STANDBYIDLE' | ForEach-Object { $g, $s = -split $_; powercfg /qh SCHEME_CURRENT $g $s | Select-String '0x0000' }) -join '' }
 
 function Connect-Agent {
-    $c = [IO.Pipes.NamedPipeClientStream]::new('.', "Dockwright.Settings.$((Get-Process -Id $PID).SessionId)", 'InOut', 'Asynchronous')
+    $c = [IO.Pipes.NamedPipeClientStream]::new('.', "Dockwright.Settings.$((Get-Process -Id $PID).SessionId).Test", 'InOut', 'Asynchronous')
     $c.Connect(5000)
     $script:pipe = $c
     $script:reader = [IO.StreamReader]::new($c)
@@ -83,6 +82,21 @@ try {
     Assert (-not (Get-Log | Select-String 'RestartExplorer \{')) 'taking over the state does not restart Explorer'
     Assert ([bool](Get-Log | Select-String 'SetLidOverride')) 'DockWake is working now'
 
+    'Times at the dock and appearance'
+    Send @{ command = 'SetOptions'; options = @{ dockDisplayMinutes = 0; dockSleepMinutes = 30; dockLockMinutes = 15 } }
+    Assert (Wait-State { $args[0].settings.dockWake.options.dockLockMinutes -eq 15 }) 'times are stored'
+    if ($ExpectDock) {
+        Assert ([bool](Get-Log | Select-String 'timeout Display mains := 0 s')) 'screen stays on at the dock'
+        Assert ([bool](Get-Log | Select-String 'timeout LockedDisplay mains := 0 s')) 'also on the lock screen'
+        Assert (-not (Get-Log | Select-String 'timeout Sleep')) 'no sleep time while the screen never turns off'
+        Send @{ command = 'SetOptions'; options = @{ dockDisplayMinutes = 10; dockSleepMinutes = 30 } }
+        [void](Wait-State { $args[0].settings.dockWake.options.dockDisplayMinutes -eq 10 })
+        Assert ([bool](Get-Log | Select-String 'timeout Sleep mains := 1800 s')) 'sleep time is set'
+        Assert ([bool](Get-Log | Select-String 'KeepAwake { System = False')) 'and no longer kept awake all the time'
+    }
+    Send @{ command = 'SetGeneral'; general = @{ theme = 'dark'; notifications = $false; autoUpdate = $false } }
+    Assert (Wait-State { $args[0].settings.theme -eq 'dark' }) 'appearance is stored'
+
     if ($ExpectDock) {
         'Dock list'
         $id = $state.settings.dockWake.docks[0].id
@@ -109,7 +123,9 @@ try {
     Send @{ command = 'ShowSetup' }
     Assert (Wait-State { $args[0].showSetup }) 'setup can be shown again'
     Stop-Agent
-    Assert ((Get-Lid) -eq $lid) 'lid action in Windows is unchanged'
+    $now = Get-Lid
+    Assert ($now -eq $lid) 'power settings in Windows are unchanged'
+    if ($now -ne $lid) { "before: $lid"; "after:  $now" }
 }
 finally {
     if ($script:agent -and -not $script:agent.HasExited) { $script:agent.Kill() }

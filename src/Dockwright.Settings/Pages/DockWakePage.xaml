@@ -11,8 +11,11 @@
         <c:SettingsCard Header="{x:Bind l:S.RestartOnUndock}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="RestartOnUndock" Toggled="OnChanged" /></c:SettingsCard>
         <c:SettingsCard Header="{x:Bind l:S.ReopenFolders}" Description="{x:Bind l:S.ReopenFoldersHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="ReopenFolders" Toggled="OnChanged" /></c:SettingsCard>
         <TextBlock Text="{x:Bind l:S.Awake}" Style="{StaticResource SectionTitle}" />
-        <c:SettingsCard Header="{x:Bind l:S.StayAwake}" Description="{x:Bind l:S.StayAwakeHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="StayAwake" Toggled="OnChanged" /></c:SettingsCard>
-        <c:SettingsCard Header="{x:Bind l:S.KeepDisplayOn}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="KeepDisplayOn" Toggled="OnChanged" /></c:SettingsCard>
+        <InfoBar x:Name="TimeoutPolicyBar" Severity="Informational" IsClosable="False" Message="{x:Bind l:S.TimeoutPolicy}" />
+        <c:SettingsCard Header="{x:Bind l:S.DisplayOff}"><ComboBox x:Name="DisplayMinutes" MinWidth="180" AutomationProperties.Name="{x:Bind l:S.DisplayOff}" SelectionChanged="OnTime" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.SleepAfter}" Description="{x:Bind l:S.SleepAfterHint}"><ComboBox x:Name="SleepMinutes" MinWidth="180" AutomationProperties.Name="{x:Bind l:S.SleepAfter}" SelectionChanged="OnTime" /></c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.LockAfter}" Description="{x:Bind l:S.LockAfterHint}"><ComboBox x:Name="LockMinutes" MinWidth="180" AutomationProperties.Name="{x:Bind l:S.LockAfter}" SelectionChanged="OnTime" /></c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Lid}" Style="{StaticResource SectionTitle}" />
         <c:SettingsCard Header="{x:Bind l:S.StayAwakeLidClosed}" Description="{x:Bind l:S.StayAwakeLidClosedHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="StayAwakeLidClosed" Toggled="OnChanged" /></c:SettingsCard>
         <TextBlock Text="{x:Bind l:S.Battery}" Style="{StaticResource SectionTitle}" />
         <c:SettingsCard Header="{x:Bind l:S.Grace}" Description="{x:Bind l:S.GraceHint}"><ToggleSwitch OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" x:Name="GraceEnabled" Toggled="OnChanged" /></c:SettingsCard>

@@ -29,7 +29,7 @@ public sealed record PipeRequest
     public List<DockFingerprint>? Devices { get; set; }
 }
 
-public sealed record GeneralSettings(string? Language, bool Notifications, bool AutoUpdate);
+public sealed record GeneralSettings(string? Language, string? Theme, bool Notifications, bool AutoUpdate);
 
 public sealed record RecentAction(DateTimeOffset Time, string Text);
 
@@ -47,6 +47,8 @@ public sealed class PipeState
     public bool Paused { get; set; }
     public bool OnBattery { get; set; }
     public bool PolicyManaged { get; set; }
+    /// <summary>A group policy sets the display or sleep timeout.</summary>
+    public bool TimeoutsManaged { get; set; }
     public string Status { get; set; } = "";
     /// <summary>Id of the attached dock, also while the module does nothing.</summary>
     public string? DockId { get; set; }
@@ -64,6 +66,8 @@ public sealed class PipeState
     public bool DryRun { get; set; }
     /// <summary>Portable copies are told about updates but do not install them.</summary>
     public bool Portable { get; set; }
+    /// <summary>Installed for all users: installing an update needs an administrator.</summary>
+    public bool ForAllUsers { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = false, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
@@ -74,5 +78,5 @@ public sealed partial class PipeJson : JsonSerializerContext;
 public static class PipeName
 {
     /// <summary>One pipe per Windows session.</summary>
-    public static string For(int sessionId) => $"Dockwright.Settings.{sessionId}";
+    public static string For(int sessionId) => $"Dockwright.Settings.{sessionId}{InstanceName.Suffix}";
 }

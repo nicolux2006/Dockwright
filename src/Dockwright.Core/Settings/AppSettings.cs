@@ -7,6 +7,8 @@ public sealed class AppSettings
 {
     /// <summary>"de", "en" or null for the Windows language.</summary>
     public string? Language { get; set; }
+    /// <summary>"light", "dark" or null for the Windows setting.</summary>
+    public string? Theme { get; set; }
     public bool Notifications { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
     /// <summary>
@@ -38,4 +40,5 @@ public sealed class DockWakeSettings
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(LidBackup))]
+[JsonSerializable(typeof(TimeoutBackup))]
 public sealed partial class CoreJson : JsonSerializerContext;

@@ -10,7 +10,14 @@ public sealed partial class DockWakePage : UserControl, IStateView
     DockWakeOptions? _options;
     bool _enabled, _applying;
 
-    public DockWakePage() => InitializeComponent();
+    public DockWakePage()
+    {
+        InitializeComponent();
+        _applying = true;
+        MinutesBox.Fill(DisplayMinutes, withWindows: true);
+        MinutesBox.Fill(SleepMinutes, withWindows: true);
+        MinutesBox.Fill(LockMinutes, withWindows: false);
+    }
 
     public void Apply(PipeState s)
     {
@@ -22,9 +29,11 @@ public sealed partial class DockWakePage : UserControl, IStateView
         RestartOnDock.IsOn = o.RestartOnDock;
         RestartOnUndock.IsOn = o.RestartOnUndock;
         ReopenFolders.IsOn = o.ReopenFolders;
-        StayAwake.IsOn = o.StayAwake;
-        KeepDisplayOn.IsOn = o.KeepDisplayOn;
-        KeepDisplayOn.IsEnabled = o.StayAwake;
+        TimeoutPolicyBar.IsOpen = s.TimeoutsManaged;
+        MinutesBox.Set(DisplayMinutes, o.DockDisplayMinutes);
+        MinutesBox.Set(SleepMinutes, o.NeverSleepsAtDock ? 0 : o.DockSleepMinutes);
+        SleepMinutes.IsEnabled = o.DockDisplayMinutes != 0;
+        MinutesBox.Set(LockMinutes, o.DockLockMinutes);
         StayAwakeLidClosed.IsOn = o.StayAwakeLidClosed;
         GraceEnabled.IsOn = o.GraceEnabled;
         GraceMinutes.Value = o.GraceMinutes;
@@ -40,6 +49,7 @@ public sealed partial class DockWakePage : UserControl, IStateView
         if (!_applying && Module.IsOn != _enabled) AgentLink.Send(PipeCommand.SetModuleEnabled, flag: Module.IsOn);
     }
 
+    void OnTime(object sender, SelectionChangedEventArgs e) => Save();
     void OnChanged(object sender, RoutedEventArgs e) => Save();
 
     void OnNumber(NumberBox sender, NumberBoxValueChangedEventArgs e)
@@ -57,8 +67,10 @@ public sealed partial class DockWakePage : UserControl, IStateView
             RestartOnDock = RestartOnDock.IsOn,
             RestartOnUndock = RestartOnUndock.IsOn,
             ReopenFolders = ReopenFolders.IsOn,
-            StayAwake = StayAwake.IsOn,
-            KeepDisplayOn = KeepDisplayOn.IsOn,
+            DockDisplayMinutes = MinutesBox.Get(DisplayMinutes),
+            // While disabled the box shows "never"; the own choice comes back afterwards.
+            DockSleepMinutes = _options.DockDisplayMinutes == 0 ? _options.DockSleepMinutes : MinutesBox.Get(SleepMinutes),
+            DockLockMinutes = MinutesBox.Get(LockMinutes) ?? 0,
             StayAwakeLidClosed = StayAwakeLidClosed.IsOn,
             GraceEnabled = GraceEnabled.IsOn,
             GraceMinutes = (int)GraceMinutes.Value,

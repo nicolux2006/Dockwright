@@ -25,7 +25,6 @@ public sealed partial class MainWindow : Window
         SetTitleBar(TitleArea);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
 
         // Sizes of AppWindow are pixels.
         var scale = GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96.0;
@@ -38,6 +37,13 @@ public sealed partial class MainWindow : Window
 
     public void Apply(PipeState state)
     {
+        // Title bar buttons and the Mica background follow separately.
+        (Root.RequestedTheme, AppWindow.TitleBar.PreferredTheme) = state.Settings.Theme switch
+        {
+            "light" => (ElementTheme.Light, TitleBarTheme.Light),
+            "dark" => (ElementTheme.Dark, TitleBarTheme.Dark),
+            _ => (ElementTheme.Default, TitleBarTheme.UseDefaultAppMode),
+        };
         var languageChanged = _german is { } g && g != S.German;
         _german = S.German;
         if (state.ShowSetup)

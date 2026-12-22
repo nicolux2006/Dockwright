@@ -34,6 +34,8 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
     PowerKeeper? _power;
     DockTracker? _tracker;
     LidOverrideManager? _lid;
+    TimeoutOverrideManager? _timeouts;
+    IdleLocker? _idle;
     Process? _watchdog;
     DockProfile? _dock;
     bool _restarting, _restartAgain, _started;
@@ -46,10 +48,11 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
     public bool Docked => _machine.Docked;
     public bool Paused => _machine.Paused;
     public bool PolicyManaged { get; private set; }
+    public bool TimeoutsManaged { get; private set; }
     public DockTracker? Tracker => _tracker;
     public string Status => !agent.Settings.SetupDone ? Strings.SetupPending
         : _machine.Paused ? Strings.PausedStatus
-        : _machine.Docked ? Strings.Docked(_dock?.Name, Settings.Options.StayAwake)
+        : _machine.Docked ? Strings.Docked(_dock?.Name, Settings.Options.NeverSleepsAtDock)
         : Settings.Docks.Count == 0 ? Strings.NoDock : Strings.Undocked;
 
     public IReadOnlyList<ModuleMenuItem> MenuItems => !_started ? [] :
@@ -85,8 +88,13 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
         }
 
         ILidPolicy policy = agent.DryRun ? new DryLidPolicy(new WindowsLidPolicy()) : new WindowsLidPolicy();
-        _lid = new LidOverrideManager(policy, agent.DryRun ? new MemoryBackupStore() : new GuardedBackupStore());
+        _lid = new LidOverrideManager(policy, agent.DryRun ? new MemoryStore() : new GuardedLidStore());
         if (_lid.Recover()) Log.Write("lid values of an earlier crash restored");
+        ITimeoutPolicy timeouts = agent.DryRun ? new DryTimeoutPolicy(new WindowsTimeoutPolicy()) : new WindowsTimeoutPolicy();
+        _timeouts = new TimeoutOverrideManager(timeouts, agent.DryRun ? new MemoryStore() : new GuardedTimeoutStore());
+        if (_timeouts.Recover()) Log.Write("timeouts of an earlier crash restored");
+        TimeoutsManaged = timeouts.IsManaged(PowerTimeout.Display) || timeouts.IsManaged(PowerTimeout.Sleep);
+        _idle = new IdleLocker(_window.Handle, LockUnused);
         PolicyManaged = policy.IsManagedByPolicy;
         if (PolicyManaged) { Log.Write("lid action is managed by group policy"); agent.Notify(Name, Strings.PolicyManaged); }
         _power = new PowerKeeper();
@@ -125,7 +133,7 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
             if (!w.HasExited) w.Kill();
             w.Dispose();
         }
-        (_tracker, _powerEvents, _power, _window, _lid) = (null, null, null, null, null);
+        (_tracker, _powerEvents, _power, _window, _lid, _timeouts, _idle) = (null, null, null, null, null, null, null);
         _machine = new();
     }
 
@@ -148,6 +156,10 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
         switch (message)
         {
             case PInvoke.WM_TIMER when _tracker?.OnTimer(wParam) == true: return 0;
+            case PInvoke.WM_TIMER when wParam == IdleLocker.Timer: _idle?.OnTimer(); return 0;
+            case PInvoke.WM_WTSSESSION_CHANGE when wParam is PInvoke.WTS_SESSION_LOCK or PInvoke.WTS_SESSION_UNLOCK:
+                _idle?.SessionLocked(wParam == PInvoke.WTS_SESSION_LOCK);
+                return 0;
             case PInvoke.WM_TIMER:
                 var timer = (TimerId)(int)(wParam - 1);
                 PInvoke.KillTimer(_window!.Handle, wParam);
@@ -181,7 +193,11 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
                     var (onBattery, percent) = PowerEvents.Read();
                     Feed(new PowerChanged(onBattery, percent));
                 }
-                else RunLogged("lid refresh", () => _lid!.Refresh());
+                else
+                {
+                    RunLogged("lid refresh", () => _lid!.Refresh());
+                    RunLogged("timeout refresh", () => _timeouts!.Refresh());
+                }
                 break;
         }
     }
@@ -212,6 +228,7 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
     {
         KeepAwake { System: true } => Strings.RecentAwake,
         KeepAwake => Strings.RecentNormal,
+        SetDockRules r when r is not { DisplayMinutes: null, SleepMinutes: null } => Strings.RecentRules,
         PerformOriginalLidAction => Strings.RecentLid,
         LockSession => Strings.RecentLocked,
         _ => null,
@@ -223,7 +240,11 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
         {
             case StartTimer t: StartTimerCore((nuint)t.Timer + 1, t.Delay); break;
             case CancelTimer t: PInvoke.KillTimer(_window!.Handle, (nuint)t.Timer + 1); break;
-            case KeepAwake k: _power!.Set(k.System, k.Display); break;
+            case KeepAwake k: _power!.Set(k.System); break;
+            case SetDockRules r:
+                _idle!.Set(r.LockMinutes);
+                _timeouts!.Apply(r.DisplayMinutes, r.SleepMinutes);
+                break;
             case SetLidOverride l: _lid!.Apply(l.Scope); break;
             case PerformOriginalLidAction p:
                 var action = _lid!.Original(p.OnBattery);
@@ -236,6 +257,13 @@ sealed unsafe class DockWakeModule(IAgentServices agent) : IModule
             case WatchFileOperations: FileOperations.NotifyWhenFinished(() => Feed(new FileOperationsFinished())); break;
             case RestartExplorer: RestartExplorerAsync(); break;
         }
+    }
+
+    void LockUnused()
+    {
+        Log.Write($"{(agent.DryRun ? "dry run: " : "")}locking, not used for {Settings.Options.DockLockMinutes} min");
+        if (!agent.DryRun) PInvoke.LockWorkStation();
+        agent.Recent(Strings.RecentIdleLock);
     }
 
     void RestartExplorerAsync()

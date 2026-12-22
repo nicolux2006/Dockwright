@@ -3,6 +3,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Dockwright.Core.Updates;
+using Microsoft.Win32;
 
 namespace Dockwright.Agent;
 
@@ -19,6 +20,7 @@ static class Updater
     const string DefaultSource = "https://github.com/nicolux2006/Dockwright/releases/latest/download/";
     public const string ReleasePage = "https://github.com/nicolux2006/Dockwright/releases/latest";
 
+    static readonly TimeSpan ReplaceTimeout = TimeSpan.FromSeconds(30);
     static readonly UpdateVerifier Verifier = new(PublicKey);
     static string Folder => Path.Combine(Log.Folder, "update");
     static string ManifestPath => Path.Combine(Folder, "update.json");
@@ -29,6 +31,16 @@ static class Updater
     public static Version Current => typeof(Updater).Assembly.GetName().Version!;
     /// <summary>Only a copy made by the installer can be updated by it.</summary>
     public static bool IsInstalled { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
+
+    /// <summary>Installed for all users. Updating then needs an administrator, so it never happens by itself.</summary>
+    public static bool ForAllUsers { get; } = IsInstalled && IsMachineInstall();
+
+    static bool IsMachineInstall()
+    {
+        // Same id as in build/Dockwright.iss.
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6E0B7C52-3C1F-4C0B-9C55-3B7E5B0D9A41}_is1");
+        return key?.GetValue("InstallLocation") is string path && string.Equals(Path.TrimEndingDirectorySeparator(path), Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Entry point of the second process.</summary>
     public static int CheckAndDownload()
@@ -118,9 +130,28 @@ static class Updater
             if (file is null || !IsValid(file)) { Log.Write("downloaded installer is missing or damaged"); return false; }
             File.WriteAllText(AttemptPath, version);
             Log.Write($"installing version {version}");
-            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Folder, InstallerName), ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]) { UseShellExecute = false });
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Folder, InstallerName), ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", ForAllUsers ? "/ALLUSERS" : "/CURRENTUSER"]) { UseShellExecute = false });
             return process is not null;
         }
         catch (Exception e) { Log.Write($"update could not be started: {e.Message}"); return false; }
+    }
+
+    /// <summary>
+    /// Called by the installer for all users, as the signed-in user: removes the copy installed only
+    /// for this user. Settings stay, autostart now points here.
+    /// </summary>
+    public static int ReplaceUserInstall(string uninstaller)
+    {
+        try
+        {
+            var autostart = Autostart.IsEnabled;
+            using (var process = Process.Start(new ProcessStartInfo(uninstaller, ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]) { UseShellExecute = false })) process?.WaitForExit(ReplaceTimeout);
+            // The uninstaller continues in a copy of itself and deletes its own file last.
+            for (var end = Environment.TickCount64 + (long)ReplaceTimeout.TotalMilliseconds; File.Exists(uninstaller) && Environment.TickCount64 < end;) Thread.Sleep(200);
+            if (autostart) Autostart.Set(true);
+            Log.Write($"copy for one user replaced, autostart {autostart}");
+            return File.Exists(uninstaller) ? 1 : 0;
+        }
+        catch (Exception e) { Log.Write($"replacing the copy for one user failed: {e.Message}"); return 1; }
     }
 }

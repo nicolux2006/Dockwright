@@ -41,11 +41,15 @@ static class Strings
     public static string IsNoDock(string name) => T($"“{name}” is not a dock", $"„{name}“ ist kein Dock");
     public static string RecentAwake => T("Keeping the laptop awake", "Notebook wird aktiv gehalten");
     public static string RecentNormal => T("Normal power settings apply again", "Normale Energieeinstellungen gelten wieder");
+    public static string RecentRules => T("Dock times for screen and sleep apply", "Dock-Zeiten für Bildschirm und Energiesparmodus gelten");
+    public static string RecentIdleLock => T("Locked because the laptop was not used", "Gesperrt, weil das Notebook nicht benutzt wurde");
     public static string RecentLid => T("Lid action carried out", "Aktion fürs Zuklappen ausgeführt");
     public static string RecentLocked => T("Locked after closing the lid", "Nach dem Zuklappen gesperrt");
     public static string RecentRestart(bool failed) => failed ? T("Explorer restart failed", "Explorer-Neustart fehlgeschlagen") : T("Explorer restarted", "Explorer neu gestartet");
     public static string InstallUpdate(string version) => T($"Install version {version} now", $"Version {version} jetzt installieren");
     public static string UpdateReady(string version) => T($"Version {version} is ready and will be installed at the next start. You can also start it now from this menu.",
         $"Version {version} ist bereit und wird beim nächsten Start installiert. Über das Menü geht es auch sofort.");
+    public static string UpdateReadyForAll(string version) => T($"Version {version} is ready. Click here to install it; Windows asks for administrator permission.",
+        $"Version {version} ist bereit. Klicke hier zum Installieren; Windows fragt nach Administratorrechten.");
     public static string UpdateAvailable(string version) => T($"Version {version} is available. Click here for details.", $"Version {version} ist verfügbar. Klicke hier für Details.");
 }

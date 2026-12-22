@@ -24,7 +24,7 @@ public sealed partial class SetupView : UserControl, IStateView
         _options = state.Settings.DockWake.Options;
         RestartOnDock.IsOn = _options.RestartOnDock;
         RestartOnUndock.IsOn = _options.RestartOnUndock;
-        StayAwake.IsOn = _options.StayAwake;
+        StayAwake.IsOn = _options.NeverSleepsAtDock;
         StayAwakeLidClosed.IsOn = _options.StayAwakeLidClosed;
         GraceEnabled.IsOn = _options.GraceEnabled;
         Autostart.IsOn = _firstTime || state.Autostart;
@@ -84,11 +84,12 @@ public sealed partial class SetupView : UserControl, IStateView
         {
             RestartOnDock = RestartOnDock.IsOn,
             RestartOnUndock = RestartOnUndock.IsOn,
-            StayAwake = StayAwake.IsOn,
+            DockSleepMinutes = StayAwake.IsOn == _options.NeverSleepsAtDock ? _options.DockSleepMinutes : StayAwake.IsOn ? 0 : null,
+            DockDisplayMinutes = !StayAwake.IsOn && _options.DockDisplayMinutes == 0 ? null : _options.DockDisplayMinutes,
             StayAwakeLidClosed = StayAwakeLidClosed.IsOn,
             GraceEnabled = GraceEnabled.IsOn,
         });
-        AgentLink.Send(PipeCommand.SetGeneral, general: new(_state.Settings.Language, _state.Settings.Notifications, AutoUpdate.IsOn));
+        AgentLink.Send(PipeCommand.SetGeneral, general: new(_state.Settings.Language, _state.Settings.Theme, _state.Settings.Notifications, AutoUpdate.IsOn));
         if (Autostart.IsOn != _state.Autostart) AgentLink.Send(PipeCommand.SetAutostart, flag: Autostart.IsOn);
         AgentLink.Send(PipeCommand.FinishSetup);
     }

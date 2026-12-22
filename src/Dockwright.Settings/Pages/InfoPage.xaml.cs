@@ -16,7 +16,7 @@ public sealed partial class InfoPage : UserControl, IStateView
             UpdatePhase.Checking => S.UpdateChecking,
             UpdatePhase.UpToDate => S.UpdateNone,
             UpdatePhase.Available => S.UpdateAvailable(s.UpdateVersion),
-            UpdatePhase.Ready => S.UpdateReady(s.UpdateVersion),
+            UpdatePhase.Ready => s.ForAllUsers ? S.UpdateReadyForAll(s.UpdateVersion) : S.UpdateReady(s.UpdateVersion),
             UpdatePhase.Failed => S.UpdateFailed,
             _ => S.UpdateUnknown,
         };

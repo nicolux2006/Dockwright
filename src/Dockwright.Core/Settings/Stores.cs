@@ -49,3 +49,10 @@ public sealed class LidBackupFile(string path) : ILidBackupStore
     public void Save(LidBackup backup) => AtomicJson.Write(path, backup, CoreJson.Default.LidBackup);
     public void Clear() => File.Delete(path);
 }
+
+public sealed class TimeoutBackupFile(string path) : ITimeoutBackupStore
+{
+    public TimeoutBackup? Load() => AtomicJson.Read(path, CoreJson.Default.TimeoutBackup) is { Changes: not null } b ? b : null;
+    public void Save(TimeoutBackup backup) => AtomicJson.Write(path, backup, CoreJson.Default.TimeoutBackup);
+    public void Clear() => File.Delete(path);
+}
