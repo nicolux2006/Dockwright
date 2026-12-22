@@ -31,3 +31,7 @@ dotnet publish src/Dockwright.Agent -c Release -r win-x64 -o artifacts/x64
 - `Dockwright.exe --simulate dockwake:dock` or `dockwake:undock` prints the sequence of actions.
 
 [Decisions](docs/decisions.md) · [Adding a module](docs/adding-a-module.md) · [MIT license](LICENSE)
+
+## Contact
+
+[contact@nicolux2006.at](mailto:contact@nicolux2006.at)
