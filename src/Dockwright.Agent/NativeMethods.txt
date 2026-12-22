@@ -125,3 +125,5 @@ NOTIFYICON_VERSION_4
 CloseHandle
 PeekMessage
 WM_CLOSE
+RmCancelCurrentTask
+SendMessageTimeout

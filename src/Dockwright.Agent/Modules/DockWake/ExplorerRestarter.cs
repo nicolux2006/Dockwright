@@ -1,11 +1,9 @@
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+using Dockwright.Core.DockWake;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.System.Com;
 using Windows.Win32.System.RestartManager;
 using Windows.Win32.System.Threading;
-using Windows.Win32.UI.Accessibility;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Dockwright.Agent.Modules.DockWake;
 
@@ -14,8 +12,6 @@ enum RestartResult { Done, Busy, Failed }
 /// <summary>Restarts the shell process of this session. <see cref="Run"/> blocks; call it on a worker thread.</summary>
 static unsafe class ExplorerRestarter
 {
-    static readonly TimeSpan TaskbarTimeout = TimeSpan.FromSeconds(5);
-
     public static uint ShellProcessId()
     {
         uint pid = 0;
@@ -36,136 +32,113 @@ static unsafe class ExplorerRestarter
             return RestartResult.Done;
         }
 
-        if (old != 0)
-        {
-            var stopped = RestartThroughManager(old);
-            // Explorer refuses to close while it copies; killing it then would lose data.
-            if (!stopped && FileOperations.Running()) return RestartResult.Busy;
-            if (!stopped && ShellProcessId() == old) Kill(old);
-        }
-
-        if (!WaitForTaskbar(old))
-        {
-            Log.Write("taskbar missing, starting explorer directly");
-            StartExplorer();
-            if (!WaitForTaskbar(old)) { Log.Write("taskbar still missing"); return RestartResult.Failed; }
-        }
-        Log.Write($"explorer is back as {ShellProcessId()}");
-        FolderWindows.Reopen(folders);
-        return RestartResult.Done;
+        var result = Supervise(old);
+        Log.Write($"explorer restart: {result}, shell is now {ShellProcessId()}");
+        if (result == RestartResult.Done) FolderWindows.Reopen(folders);
+        return result;
     }
 
-    static bool RestartThroughManager(uint pid)
+    /// <summary>Asks Explorer to close and follows <see cref="ShellRestartPolicy"/> until a new shell is steady.</summary>
+    static RestartResult Supervise(uint old)
     {
-        uint session;
-        Span<char> key = stackalloc char[(int)PInvoke.CCH_RM_SESSION_KEY + 1];
-        var error = PInvoke.RmStartSession(out session, key);
-        if (error != WIN32_ERROR.ERROR_SUCCESS) { Log.Write($"RmStartSession: {error}"); return false; }
+        // Holding the handle keeps the process id from being reused.
+        var process = old == 0 ? HANDLE.Null : PInvoke.OpenProcess(
+            PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, false, old);
+        using var manager = process.IsNull ? null : new RestartManager(old, process);
+        var policy = new ShellRestartPolicy();
+        var start = Environment.TickCount64;
         try
         {
-            var process = new RM_UNIQUE_PROCESS { dwProcessId = pid };
-            var handle = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
-            if (handle.IsNull) return false;
-            System.Runtime.InteropServices.ComTypes.FILETIME created, exited, kernel, user;
-            PInvoke.GetProcessTimes(handle, &created, &exited, &kernel, &user);
-            PInvoke.CloseHandle(handle);
-            process.ProcessStartTime = created;
-            error = PInvoke.RmRegisterResources(session, 0, null, 1, &process, 0, null);
-            if (error == WIN32_ERROR.ERROR_SUCCESS) error = PInvoke.RmShutdown(session, 0, null);
-            if (error != WIN32_ERROR.ERROR_SUCCESS) { Log.Write($"restart manager shutdown: {error}"); return false; }
-            error = PInvoke.RmRestart(session, 0, null);
-            if (error != WIN32_ERROR.ERROR_SUCCESS) Log.Write($"RmRestart: {error}");
-            return true;
+            while (true)
+            {
+                var taskbar = TaskbarOwner(out var responds);
+                var snapshot = new ShellSnapshot(
+                    OldAlive: !process.IsNull && PInvoke.WaitForSingleObject(process, 0) == WAIT_EVENT.WAIT_TIMEOUT,
+                    OldHasTaskbar: old != 0 && taskbar == old,
+                    NewShellResponds: taskbar != 0 && taskbar != old && responds,
+                    Copying: FileOperations.Running());
+                var elapsed = TimeSpan.FromMilliseconds(Environment.TickCount64 - start);
+                var step = policy.Next(elapsed, snapshot);
+                if (step != ShellStep.Wait) Log.Write($"  {elapsed.TotalSeconds:0.0} s: {step} ({snapshot})");
+                switch (step)
+                {
+                    case ShellStep.Busy: return RestartResult.Busy;
+                    case ShellStep.Done: return RestartResult.Done;
+                    case ShellStep.Failed: return RestartResult.Failed;
+                    case ShellStep.EndOld: PInvoke.TerminateProcess(process, 1); break;
+                    case ShellStep.StartShell when manager?.TryRestart() == true: break;
+                    case ShellStep.StartShell: StartExplorer(); break;
+                }
+                Thread.Sleep(50);
+            }
         }
-        finally { PInvoke.RmEndSession(session); }
+        finally { if (!process.IsNull) PInvoke.CloseHandle(process); }
     }
 
-    static void Kill(uint pid)
+    static uint TaskbarOwner(out bool responds)
     {
-        Log.Write("explorer did not close, terminating it");
-        var handle = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_TERMINATE | PROCESS_ACCESS_RIGHTS.PROCESS_SYNCHRONIZE, false, pid);
-        if (handle.IsNull) return;
-        PInvoke.TerminateProcess(handle, 1);
-        PInvoke.WaitForSingleObject(handle, 5000);
-        PInvoke.CloseHandle(handle);
-    }
-
-    static bool WaitForTaskbar(uint oldPid)
-    {
-        var end = Environment.TickCount64 + (long)TaskbarTimeout.TotalMilliseconds;
-        while (Environment.TickCount64 < end)
-        {
-            var taskbar = PInvoke.FindWindow("Shell_TrayWnd", null);
-            uint pid = 0;
-            if (!taskbar.IsNull) PInvoke.GetWindowThreadProcessId(taskbar, &pid);
-            if (pid != 0 && pid != oldPid && ShellProcessId() == pid) return true;
-            Thread.Sleep(50);
-        }
-        return false;
+        responds = false;
+        var taskbar = PInvoke.FindWindow("Shell_TrayWnd", null);
+        if (taskbar.IsNull) return 0;
+        uint pid = 0;
+        PInvoke.GetWindowThreadProcessId(taskbar, &pid);
+        nuint ignored;
+        responds = PInvoke.SendMessageTimeout(taskbar, PInvoke.WM_NULL, 0, 0, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 200, &ignored) != 0;
+        return pid;
     }
 
     // The agent refuses to run elevated, so this never starts an elevated Explorer.
     static void StartExplorer()
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-        fixed (char* p = path) PInvoke.ShellExecute(HWND.Null, null, p, null, null, Windows.Win32.UI.WindowsAndMessaging.SHOW_WINDOW_CMD.SW_SHOWNORMAL);
+        fixed (char* p = path) PInvoke.ShellExecute(HWND.Null, null, p, null, null, SHOW_WINDOW_CMD.SW_SHOWNORMAL);
     }
 }
 
 /// <summary>
-/// Explorer has no API to ask for running copies. Its progress window is the only sign; it appears
-/// about a second after an operation starts.
+/// Closes one process through the Restart Manager. RmShutdown can block for 30 seconds, so it runs
+/// on its own thread and the caller watches the process itself.
 /// </summary>
-static unsafe class FileOperations
+sealed unsafe class RestartManager : IDisposable
 {
-    const string ProgressWindowClass = "OperationStatusWindow";
-    static HWINEVENTHOOK _hook;
-    static Action? _finished;
+    readonly uint _session;
+    readonly Thread? _shutdown;
+    Thread? _restart;
+    volatile bool _closed;
 
-    public static bool Running()
+    public RestartManager(uint pid, HANDLE process)
     {
-        var found = false;
-        PInvoke.EnumWindows(&Visit, (LPARAM)(nint)(&found));
-        return found;
+        Span<char> key = stackalloc char[(int)PInvoke.CCH_RM_SESSION_KEY + 1];
+        var error = PInvoke.RmStartSession(out _session, key);
+        if (error != WIN32_ERROR.ERROR_SUCCESS) { Log.Write($"RmStartSession: {error}"); return; }
+        System.Runtime.InteropServices.ComTypes.FILETIME created, exited, kernel, user;
+        PInvoke.GetProcessTimes(process, &created, &exited, &kernel, &user);
+        var target = new RM_UNIQUE_PROCESS { dwProcessId = pid, ProcessStartTime = created };
+        error = PInvoke.RmRegisterResources(_session, 0, null, 1, &target, 0, null);
+        if (error != WIN32_ERROR.ERROR_SUCCESS) { Log.Write($"RmRegisterResources: {error}"); return; }
+        _shutdown = new Thread(() =>
+        {
+            var result = PInvoke.RmShutdown(_session, 0, null);
+            _closed = result == WIN32_ERROR.ERROR_SUCCESS;
+            Log.Write($"  RmShutdown: {result}");
+        }) { IsBackground = true };
+        _shutdown.Start();
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    static BOOL Visit(HWND window, LPARAM result)
+    /// <summary>Lets the Restart Manager start what it closed. False if it did not close it; works only once.</summary>
+    public bool TryRestart()
     {
-        var name = stackalloc char[64];
-        var length = PInvoke.GetClassName(window, name, 64);
-        if (!new ReadOnlySpan<char>(name, length).SequenceEqual(ProgressWindowClass)) return true;
-        *(bool*)result.Value = true;
-        return false;
+        if (_shutdown is null || _restart is not null || !_shutdown.Join(500) || !_closed) return false;
+        _restart = new Thread(() => Log.Write($"  RmRestart: {PInvoke.RmRestart(_session, 0, null)}")) { IsBackground = true };
+        _restart.Start();
+        return true;
     }
 
-    /// <summary>Calls back once, on this thread, when no progress window is left. Event based.</summary>
-    public static void NotifyWhenFinished(Action finished)
+    public void Dispose()
     {
-        StopWatching();
-        _finished = finished;
-        _hook = PInvoke.SetWinEventHook(PInvoke.EVENT_OBJECT_DESTROY, PInvoke.EVENT_OBJECT_DESTROY, HMODULE.Null, &OnEvent, 0, 0, PInvoke.WINEVENT_OUTOFCONTEXT);
-        Check();
-    }
-
-    public static void StopWatching()
-    {
-        if (!_hook.IsNull) PInvoke.UnhookWinEvent(_hook);
-        (_hook, _finished) = (default, null);
-    }
-
-    static void Check()
-    {
-        if (_finished is not { } finished || Running()) return;
-        StopWatching();
-        finished();
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    static void OnEvent(HWINEVENTHOOK hook, uint e, HWND window, int idObject, int idChild, uint thread, uint time)
-    {
-        if (idObject != 0) return;
-        try { Check(); }
-        catch (Exception x) { Log.Write($"file operation watch: {x}"); }
+        if (_shutdown is null) return;
+        if (_shutdown.IsAlive || _restart is { IsAlive: true }) PInvoke.RmCancelCurrentTask(_session);
+        if (_shutdown.Join(3000) && (_restart?.Join(3000) ?? true)) PInvoke.RmEndSession(_session);
     }
 }
+
